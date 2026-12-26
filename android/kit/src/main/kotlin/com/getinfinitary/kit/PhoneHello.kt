@@ -12,6 +12,8 @@ internal object PhoneHello {
         PhoneContract.liveVoiceSources,
         // The call's voice moves this phone's cards and lights a button it waits on the captain's yes for.
         PhoneContract.callVoiceMoves, PhoneContract.callVoiceHeldPresses,
+        // The call's voice comes between the parts of a long board or card list, never behind all of it.
+        PhoneContract.callBetweenParts,
         PhoneContract.crewmateTranscriptTails, // A read naming the revision it holds gets only the lines after it.
         // A past card's `carried`, the notes, pictures and files that went with its closing choice, which the computer
         // leaves out for a phone that does not list it.

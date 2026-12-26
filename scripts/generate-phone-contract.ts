@@ -207,7 +207,9 @@ try {
   const callVoiceHeldPressesChange = "call-voice-held-presses";
   // The phone tells where it plays the voice only to a home that lists this one.
   const callOutputChange = "call-output";
-  for (const change of [callVoiceMovesChange, callVoiceHeldPressesChange, callOutputChange])
+  // The phone lists it, so its call's voice comes between the parts of a long frame.
+  const callBetweenPartsChange = "call-between-parts";
+  for (const change of [callVoiceMovesChange, callVoiceHeldPressesChange, callOutputChange, callBetweenPartsChange])
     if (!existsSync(join(REPO_ROOT, `src/shared/contract-changes/${change}.md`))) throw new Error(`No contract change ${change}`);
   const voiceMoves = await runner.import<typeof import("../src/shared/voiceMoves.ts")>(join(REPO_ROOT, "src/shared/voiceMoves.ts"));
   // The voice's English refusals: a word for each, and a function's sample words for its one argument. A refusal
@@ -414,6 +416,7 @@ public enum PhoneContract {
     public static let callVoiceMoves = ${JSON.stringify(callVoiceMovesChange)}
     public static let callVoiceHeldPresses = ${JSON.stringify(callVoiceHeldPressesChange)}
     public static let callOutput = ${JSON.stringify(callOutputChange)}
+    public static let callBetweenParts = ${JSON.stringify(callBetweenPartsChange)}
     public static let callLive = ${JSON.stringify(callLive)}
     public static let callAudioInRate = ${CALL_AUDIO_IN_RATE}
     public static let callAudioOutRate = ${CALL_AUDIO_OUT_RATE}
@@ -690,7 +693,7 @@ public enum PhoneContract {
     ktConst("connectionPort", CONNECTION_PORT),
     ...Object.entries({
       callsOffered: callsOfferedChange, liveVoiceSources: liveVoiceSourcesChange, callVoiceMoves: callVoiceMovesChange,
-      callVoiceHeldPresses: callVoiceHeldPressesChange, callOutput: callOutputChange, callLive, callAudioInRate: CALL_AUDIO_IN_RATE, callAudioOutRate: CALL_AUDIO_OUT_RATE,
+      callVoiceHeldPresses: callVoiceHeldPressesChange, callOutput: callOutputChange, callBetweenParts: callBetweenPartsChange, callLive, callAudioInRate: CALL_AUDIO_IN_RATE, callAudioOutRate: CALL_AUDIO_OUT_RATE,
       takeBackMessage: takeBackChange, ownThemesWorked: ownThemesChange, crewGrouping: crewGroupingChange, crewGroupingNone: crewGroupingNoneChange,
       automationSeveralTimes: automationSeveralTimesChange, automationPreviewRule: automationPreviewRuleChange,
       projectFileRules: projectFileRulesChange, integrationUseOn: integrationUseOnChange,
