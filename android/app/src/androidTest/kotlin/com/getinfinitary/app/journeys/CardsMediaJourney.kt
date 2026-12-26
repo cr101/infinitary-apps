@@ -58,6 +58,8 @@ class CardsMediaJourney : Journey() {
 
         putAsideWithNoQuestion(choice)
         showCard(chart)
+        showCard(note)
+        showCard(chart)
         keepTheMessageBoxWhileScrolling()
         openThePicture()
         zoomAndCloseTheDiagram()
