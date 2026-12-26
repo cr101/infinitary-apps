@@ -422,7 +422,7 @@ export class CardActions {
     const pickTarget = () => reviewModel && this.reviewModels.target(card, chosen, reviewModel);
     if (chosen.critique)
       return new PlanCritiques(this.core).press(card, anythingElseOf(answers), pickTarget());
-    if (chosen.advise)
+    if (chosen.advise && card.id === "")
       return new ReviewAdvices(this.core).press(card, anythingElseOf(answers), pickTarget());
     // An approval card's rows are read off these answers once the card
     // resolves, so a row that reads as no choice the card offers refuses the
