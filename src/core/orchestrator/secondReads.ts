@@ -259,7 +259,7 @@ export function pressSecondRead<Run extends SecondReadRun>(
   const { tasks } = core.options;
   kind.write(tasks, at, run);
   redrawSecondRead(tasks, core.cards, kind, at);
-  core.cards.sendAwayForCritique(at.cardId);
+  if (!("reviewerId" in run)) core.cards.sendAwayForCritique(at.cardId);
   const line = saidLine(kind.words.started(run.words));
   core.cards.addMessage(at.cardId, "host", wordedLine(line));
   tasks.note(at.ownerId, line.text, {

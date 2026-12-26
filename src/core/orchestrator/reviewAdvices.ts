@@ -217,7 +217,6 @@ export class ReviewAdvices {
       state: "running",
       recommended: recommendedPicksOf(askedQuestions(card)),
       ...(trimmed ? { words: trimmed } : {}),
-      awayAt: now,
       at: now,
     };
     const at = { ownerId: builderId, cardId: card.id };
