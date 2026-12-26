@@ -644,4 +644,4 @@ class CardsMediaJourney : Journey() {
     }
 }
 
-private const val WAIT_FOR_UNDO = false
+private const val WAIT_FOR_UNDO = true
