@@ -89,6 +89,16 @@ class CardsMediaJourney : Journey() {
 
     private fun keepTheMessageBoxWhileScrolling() {
         val box = requireVisible(By.res("message-box"), "the message box").visibleBounds
+        val seen = (1..24).map { round ->
+            assertTrue("Round $round scrolls", scrollCard(Direction.DOWN))
+            val shown = waitFor(By.res("message-box"), 4_000) != null
+            val cue = device.findObjects(By.res("thread-cue")).map { it.visibleBounds.toShortString() }
+            toTop()
+            requireVisible(By.res("card-aside"), "the minus at the top in round $round")
+            requireVisible(By.res("message-box"), "the message box back at rest in round $round")
+            "round $round box ${if (shown) "shown" else "MISSING"} thread-cue $cue"
+        }
+        org.junit.Assert.fail("MEASURED\n" + seen.joinToString("\n"))
         assertTrue("The chart card scrolls\n${dump()}", scrollCard(Direction.DOWN))
         val after = requireVisible(By.res("message-box"), "the message box after the scroll").visibleBounds
         assertEquals("Scrolling a card does not move the message box", box.top.toDouble(), after.top.toDouble(), 1.0)
