@@ -88,6 +88,18 @@ class CardsMediaJourney : Journey() {
     }
 
     private fun keepTheMessageBoxWhileScrolling() {
+        val seen = mutableListOf<String>()
+        fun look(what: String) {
+            val shown = waitFor(By.res("message-box"), 4_000) != null
+            val keep = listOf("message-box", "card-scroll", "card-pager", "thread-cue", "card-title", "top-bar", "card-head-count", "Choose from the body", "ndo", "settings-button")
+            seen += "$what box ${if (shown) "shown" else "MISSING"}: " + dump().lines().filter { line -> keep.any { it in line } }.joinToString(" ;; ")
+        }
+        if (WAIT_FOR_UNDO) Thread.sleep(7_000)
+        look("fresh rest")
+        scrollCard(Direction.DOWN)
+        look("fresh scrolled")
+        for (round in 1..5) { toTop(); look("round $round rest"); scrollCard(Direction.DOWN); look("round $round scrolled") }
+        org.junit.Assert.fail("MEASURED\n" + seen.joinToString("\n"))
         val box = requireVisible(By.res("message-box"), "the message box").visibleBounds
         assertTrue("The chart card scrolls\n${dump()}", scrollCard(Direction.DOWN))
         val after = requireVisible(By.res("message-box"), "the message box after the scroll").visibleBounds
@@ -631,3 +643,5 @@ class CardsMediaJourney : Journey() {
         val LOG_FIRST_BLOCK: Pattern = Pattern.compile("00001\\s+Measured the sample ferry arrival.*", Pattern.DOTALL)
     }
 }
+
+private const val WAIT_FOR_UNDO = false
