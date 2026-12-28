@@ -94,6 +94,11 @@ export type SpawnIntent = {
   deliveryNote?: string;
   kind?: SpawnIntentKind;
   skills?: IntentSkill[];
+  /**
+   * `plan`: `skills` were named for the whole plan this task is a part of, so
+   * every part carries them and each follows only those its own goal calls for.
+   */
+  skillsFrom?: "plan";
 };
 
 /** A constraint of a retired kind as the free constraint saying the same; undefined for any other. */

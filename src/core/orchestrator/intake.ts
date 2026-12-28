@@ -389,9 +389,16 @@ export class TaskIntake {
         ? { ...input.intent, userWords: escalation.previous.intent?.userWords ?? "" }
         : input.intent;
     // The skills the captain named for the same work ride the retry too (issue 1387).
-    const kept = escalation?.previous.intent?.skills;
+    const previous = escalation?.previous.intent;
+    const kept = previous?.skills;
     const intent: SpawnIntent =
-      kept?.length && !retried.skills?.length ? { ...retried, skills: kept } : retried;
+      kept?.length && !retried.skills?.length
+        ? {
+            ...retried,
+            skills: kept,
+            ...(previous?.skillsFrom ? { skillsFrom: previous.skillsFrom } : {}),
+          }
+        : retried;
     const inheritedDeliveryAsk =
       input.shape?.delivery_ask ?? escalation?.previous.shape?.delivery_ask;
     // A fresh attempt goes into the branch the one it replaces went into.

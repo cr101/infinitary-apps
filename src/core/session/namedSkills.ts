@@ -175,6 +175,14 @@ const NAMED_SKILLS_LEAD =
   "The captain named these skills in their own typed words, so the app serves each one here whole, one kept for the user alone included. Follow each as their words ask, with your own tools and under your usual rules; do not call a Skill tool for them, since their text is below. Where a skill says to run a command, run it with your shell if it fits your task.";
 
 // i18n-exempt: served to the crewmate's model, never shown
+const PART_SKILLS_LEAD =
+  "The captain named these skills in their own typed words for the whole plan this task is one part of, so the app serves each one here whole, one kept for the user alone included; the plan's other parts carry them too. Follow a skill only where your own goal calls for it, and leave the rest to the parts whose goals do. Do not call a Skill tool for them, since their text is below. Where a skill you follow says to run a command, run it with your shell if it fits your task.";
+
+// i18n-exempt: served to the crewmate's model, never shown
+const ANSWER_SKILLS_LEAD =
+  "The captain named these skills in their own typed words for the work this task answers, so the app serves each one here whole, one kept for the user alone included. Your task finds an answer and changes nothing: follow a skill only as far as that allows, and where you plan the work, plan for these skills, naming the part that follows each, rather than running them. Do not call a Skill tool for them, since their text is below.";
+
+// i18n-exempt: served to the crewmate's model, never shown
 const EARLIER_SKILLS_LEAD =
   "The captain named these skills in the Crewmate tab earlier in this task, so the app serves each one here again whole, with the arguments they gave it last. Do not redo what your task's record shows done; follow a skill again only where their words still ask for it. Do not call a Skill tool for them, since their text is below.";
 
@@ -213,7 +221,7 @@ function filled(skill: Extract<ResolvedSkill, { dir: string }>): string {
  */
 export function namedSkillsText(
   resolved: readonly ResolvedSkill[],
-  options?: { earlier?: true },
+  options?: { earlier?: true; lead?: "part" | "answer" },
 ): string | undefined {
   if (resolved.length === 0) return undefined;
   const served = resolved.filter(
@@ -226,7 +234,13 @@ export function namedSkillsText(
   const parts: string[] = [];
   if (served.length > 0)
     parts.push(
-      options?.earlier ? EARLIER_SKILLS_LEAD : NAMED_SKILLS_LEAD,
+      options?.earlier
+        ? EARLIER_SKILLS_LEAD
+        : options?.lead === "part"
+          ? PART_SKILLS_LEAD
+          : options?.lead === "answer"
+            ? ANSWER_SKILLS_LEAD
+            : NAMED_SKILLS_LEAD,
       ...served.map(
         (skill) =>
           `<named_skill name=${JSON.stringify(skill.name)} folder=${JSON.stringify(skill.dir)}>\n${filled(skill)}\n</named_skill>`,

@@ -68,6 +68,12 @@ const ONE_PIXEL_PNG =
 function withSkills() {
   const crewmate = fakeCrewmate();
   const h = setup(crewmate);
+  giveSkills(h);
+  return { crewmate, h };
+}
+
+/** Puts the deploy and release-notes skills in every working copy `h` makes from now on. */
+function giveSkills(h: ReturnType<typeof setup>) {
   const created = vi.mocked(h.workspace.createTaskWorktree);
   const make = created.getMockImplementation();
   if (!make) throw new Error("The harness's working copy stand-in has no implementation.");
@@ -83,7 +89,6 @@ function withSkills() {
     }
     return worktree;
   });
-  return { crewmate, h };
 }
 
 /** Everything the crewmate was handed: its prompts and its steers. */
@@ -356,34 +361,47 @@ describe("skills the captain names reach the crewmate (issue 1387)", () => {
     await tick();
   });
 
-  // The captain's choice on the review: every part filed from an approved plan gets every skill
-  // the plan's ask named.
+  // The plan's parts name no skills of their own, so every part carries every skill the plan's
+  // ask named, told it was named for the whole plan; the task that writes the plan is told to
+  // plan for the skills, not to run them (maintainer review of #3019).
   it("gives every part filed from an approved plan the skills the plan's ask named", async () => {
     const skills = [{ name: "deploy", arguments: "staging" }];
     const h = await plannerWithPlanCard(
       { parts: [PRIVACY, GUARD], required_actions: [] },
-      undefined,
+      (h) => {
+        giveSkills(h);
+        return undefined;
+      },
       { skills },
     );
+    const plannerBrief = h.crewmate.promptCalls[0] ?? "";
+    expect(plannerBrief).toContain("Deploy staging to production:");
+    expect(plannerBrief).toContain(
+      "where you plan the work, plan for these skills, naming the part that follows each, rather than running them",
+    );
+    expect(plannerBrief).not.toContain("Follow each as their words ask");
     h.supervisor.cardActions.act(h.plan.id, "build", "chrome", { answers: [] });
     await tick();
     const started = h.supervisor.startPlan(h.taskId);
     if ("refused" in started) throw new Error(started.refused);
     for (const title of [PRIVACY.title, GUARD.title])
       expect(h.tasks.list().find((row) => row.title === title)?.intent?.skills).toEqual(skills);
-    // Each part that starts reads them into its brief; the planner's working
-    // copy holds no deploy skill, so the brief says it is not served.
+    // Each part that starts reads them into its brief, under words for a part.
     const startedParts = () =>
       h.tasks.list().filter((row) => row.parentId === h.taskId && row.status === "active");
     const briefs = () =>
       // The first prompt is the planner's own brief.
-      h.crewmate.promptCalls
-        .slice(1)
-        .filter((text) => text.includes("The captain also named the skill deploy"));
+      h.crewmate.promptCalls.slice(1).filter((text) => text.includes("<named_skill"));
     await vi.waitFor(() => {
       expect(startedParts().length).toBeGreaterThan(0);
       expect(briefs()).toHaveLength(startedParts().length);
     });
+    for (const brief of briefs()) {
+      expect(brief).toContain("Deploy staging to production:");
+      expect(brief).toContain("for the whole plan this task is one part of");
+      expect(brief).toContain("Follow a skill only where your own goal calls for it");
+      expect(brief).not.toContain("Follow each as their words ask");
+    }
     for (const part of startedParts())
       await h.supervisor.sessions.interruptCrewmate(part.id, "cancel");
     await tick();
