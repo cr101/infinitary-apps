@@ -93,6 +93,13 @@ describe("user-only skills (issue 1387)", () => {
     expect(isUserOnly(RELEASE_NOTES)).toBe(true);
     expect(isUserOnly(DEPLOY.replace("true", "false"))).toBe(false);
     expect(isUserOnly("# Notes\n\ndisable-model-invocation: true\n")).toBe(false);
+    // Front matter is parsed as a session parses it, so a comment after the value counts
+    // (maintainer review of #3019).
+    const commented = DEPLOY.replace(
+      "disable-model-invocation: true",
+      "disable-model-invocation: true # only when asked",
+    );
+    expect(isUserOnly(commented)).toBe(true);
   });
 });
 
@@ -159,6 +166,28 @@ describe("serving named skills (issue 1387)", () => {
       await resolveNamedSkills([{ name: "deploy" }], { elsewhere: true }),
     );
     expect(elsewhere).toContain("your task runs on another computer");
+  });
+
+  // Pi finds a SKILL.md at any depth under a skills folder and names it by its front matter,
+  // so a name reaches such a skill too (maintainer review of #3019).
+  it("serves a skill nested deeper under a skills folder, by its front matter's name", async () => {
+    const cwd = project({});
+    const dir = join(cwd, ".agents", "skills", "release", "deploy");
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(join(dir, "SKILL.md"), DEPLOY);
+    const text = namedSkillsText(
+      await resolveNamedSkills(skillNamesIn("/deploy staging"), { cwd }),
+    );
+    expect(text).toContain(`<named_skill name="deploy" folder=${JSON.stringify(dir)}>`);
+    expect(text).toContain("Deploy staging to production:");
+    expect(text).not.toContain("not served");
+  });
+
+  it("serves a skill by the name its front matter gives its folder", async () => {
+    const cwd = project({ "ship-it": DEPLOY });
+    const dir = join(cwd, ".claude", "skills", "ship-it");
+    const text = namedSkillsText(await resolveNamedSkills([{ name: "deploy" }], { cwd }));
+    expect(text).toContain(`<named_skill name="deploy" folder=${JSON.stringify(dir)}>`);
   });
 
   // A working copy's skills load only from inside it, so a skill linked to a
