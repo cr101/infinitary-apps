@@ -1,3 +1,4 @@
+import { isAnswerKind } from "@shared/routingPolicy";
 import { messageThroughNow } from "../askedFromTheCommand";
 import {
   type NamedSkill,
@@ -29,11 +30,20 @@ export type NamedSkillReads = ReadonlyMap<string, ResolvedSkill>;
 
 /** The text of the skills the task's ask kept, for its brief, read now; undefined when it kept none. */
 export async function briefSkillsText(
-  record: Pick<TaskRecord, "intent"> | undefined,
+  record: Pick<TaskRecord, "intent" | "shape"> | undefined,
   place: ServedSkillPlace | undefined,
 ): Promise<string | undefined> {
   const named = record?.intent?.skills ?? [];
-  return named.length > 0 ? namedSkillsText(await resolveNamedSkills(named, place)) : undefined;
+  if (named.length === 0) return undefined;
+  // A part of a plan shares the plan's skills with the other parts, and an
+  // answer task, the one that writes a plan among them, changes nothing.
+  const lead =
+    record?.intent?.skillsFrom === "plan"
+      ? ("part" as const)
+      : isAnswerKind(record?.shape?.kind)
+        ? ("answer" as const)
+        : undefined;
+  return namedSkillsText(await resolveNamedSkills(named, place), lead ? { lead } : undefined);
 }
 
 /** The skills a Crewmate tab line's typed words name. */
