@@ -86,8 +86,7 @@ since only that computer holds the working copy and the kept personal set its co
 The home asks with the read order `inf:session:skills` (`src/shared/contract-changes/named-skills-there.md`),
 naming the task and each skill with its arguments,
 at most 64 names an order;
-the computer runs the same `resolveNamedSkills` over the folders and policy its open conversation was given (`SessionHost`)
-and answers each skill's text and folder, or why it is not served.
+the computer runs the same `resolveNamedSkills` over the folders and policy its open conversation was given (`SessionHost`) and answers each skill's text and folder, or why it is not served.
 The home composes the turn from that answer as it does for a task of its own:
 the first prompt, a Crewmate tab line and a conversation that replaces an earlier one (`PlacedSession.namedSkills`).
 A computer whose contract does not list `named-skills-there` is never asked.
