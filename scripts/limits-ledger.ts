@@ -715,6 +715,11 @@ export const LIMITS: Record<string, Record<string, LimitEntry>> = {
     SESSION_COPY_FROM_MAX: physical(
       "past it the home names staged skills only for sessions that computer still holds",
     ),
+    NAMED_SKILLS_MAX: physical("batched: the rest go in the next order"),
+    NAMED_SKILL_NAME_MAX: {
+      rests: "outside fact",
+      way: "never met: the Agent Skills format allows no name past 64 characters; a longer one is told it is not served",
+    },
   },
   "src/shared/workCopyOrders.ts": {
     CHECKED_FILES_MAX_PER_ORDER: physical("batched: the rest go in the next order"),
