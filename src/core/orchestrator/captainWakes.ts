@@ -355,8 +355,8 @@ export type CaptainFacts =
        */
       files?: string;
       /**
-       * The captain's own command sent the line (`askedFromTheCommand.ts`), which a script or an
-       * agent of theirs may run, so its words name no skill (issue 1387; the captain's choice).
+       * The captain's own command sent the line (`askedFromTheCommand.ts`). A script or an
+       * agent of theirs may run that command, so its words name no skill (issue 1387).
        */
       through?: Through;
       /**

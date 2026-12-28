@@ -42,8 +42,8 @@ describe("skills a started task carries (issue 1387)", () => {
       () => "/deploy staging",
     );
     expect(withTypedSkills(intent, takenBack).skills).toBeUndefined();
-    // The captain's choice: words sent through their own command, which a
-    // script or an agent may run, name no skill.
+    // Words sent through the person's own command, which a script or an
+    // agent may run, name no skill.
     const fromCommand = captainTypedWords(
       () => messageAuthority(["/deploy staging"]),
       [{ id: "turn-1", through: "command" }],
