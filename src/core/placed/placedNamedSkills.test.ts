@@ -17,10 +17,10 @@ import { seedTask } from "../tasks/seedTask";
  * them (`tests/helpers/placedWorld.ts`); only the model stands in.
  */
 
-// Integration budget (docs/test-cohorts.md): real git on the computer and
-// here, as the other placed files; a poll waits for work that crosses the
-// connection, so it waits for the rest of the test's budget.
-vi.setConfig({ testTimeout: 10_000 });
+// Integration budget (docs/test-cohorts.md): a real home and computer over a
+// loopback connection, with a home restart; measured at 2.9 s on hosted Linux,
+// five times that rounded up to a whole 5 s.
+vi.setConfig({ testTimeout: 15_000 });
 
 // This file is about named skills, not the clamp below the UI (utilityQos.test.ts holds it).
 vi.mock("../utilityQos", async (importOriginal) =>
