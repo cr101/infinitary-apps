@@ -50,6 +50,11 @@ A name matches only a skill the crewmate's session is already served:
 the working copy's skills (`projectResources.ts`),
 then the person's own under Global instructions and skills (`docs/personal-resources.md`),
 a project name winning.
+A working copy's skill answers to its folder's name or to the `name` its front matter gives,
+and a `SKILL.md` nested at any depth under a skills folder answers too, as Pi finds one,
+by its front matter's name or else its folder's.
+Front matter is parsed as a session parses it (`skillFront`, `skillLine.ts`),
+so `disable-model-invocation: true # only when asked` still keeps a skill for the user alone.
 An administrator's `disableRepositorySkills` and `disablePersonalResources` keys still decide which exist.
 Plugin skills are not matched by name.
 
