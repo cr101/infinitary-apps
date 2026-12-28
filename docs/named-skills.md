@@ -75,9 +75,22 @@ The words before the skills tell the crewmate not to call a Skill tool for them,
 A name that matches nothing arrives as a line saying it is not served and why:
 no skill of that name is served,
 its `SKILL.md` is unreadable or larger than 128 KB,
-or the task runs on another computer,
-whose files the home cannot read.
+the task runs on another computer whose Infinitary is older, which updating Infinitary there fixes,
+or that computer did not answer.
 The crewmate tells the person in its report.
+
+## On another computer
+
+A task on a computer that runs work reads its named skills there,
+since only that computer holds the working copy and the kept personal set its conversation opened with.
+The home asks with the read order `inf:session:skills` (`src/shared/contract-changes/named-skills-there.md`),
+naming the task and each skill with its arguments,
+at most 64 names an order;
+the computer runs the same `resolveNamedSkills` over the folders and policy its open conversation was given (`SessionHost`)
+and answers each skill's text and folder, or why it is not served.
+The home composes the turn from that answer as it does for a task of its own:
+the first prompt, a Crewmate tab line and a conversation that replaces an earlier one (`PlacedSession.namedSkills`).
+A computer whose contract does not list `named-skills-there` is never asked.
 
 Antigravity lists the skills it is served in its instructions, and leaves out every user-only skill there (`docs/antigravity-client.md`, "Instructions"), as Claude and Pi leave them out of theirs.
 
@@ -87,5 +100,7 @@ Antigravity lists the skills it is served in its instructions, and leaves out ev
 `typedSkills.test.ts` holds which names a started task keeps;
 `namedSkills.crew.test.ts` drives a Crewmate tab line,
 a task's first prompt and a restarted conversation through the crew harness;
+`placedNamedSkills.test.ts` drives the same three on another computer through a real home and computer,
+and `placedSession.namedSkills.test.ts` holds what the home asks of a computer that is older or does not answer;
 `antigravitySession.integration.test.ts` holds the Antigravity list;
 and the journey `tests/e2e/named-skills.spec.ts` reads the stand-in model's requests on a Pi crewmate.
