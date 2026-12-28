@@ -1,8 +1,9 @@
 import { readFile, stat } from "node:fs/promises";
-import { join } from "node:path";
+import { basename, dirname, join } from "node:path";
 import { FEEDBACK_WORD } from "@shared/feedback";
+import { skillFront } from "../pi/skillLine";
 import { PERSONAL_FILE_BYTES, personalResources } from "./personalResources";
-import { projectResources, type SkillPlace } from "./projectResources";
+import { projectResources, projectSkillTrees, type SkillPlace } from "./projectResources";
 
 /**
  * Skills the captain names in their own typed words (issue 1387): `/name`
@@ -76,15 +77,9 @@ export function namedInBoth(asked: string, typed: readonly string[]): NamedSkill
   return [...found.values()];
 }
 
-/** A skill's front matter, the block between its file's opening `---` lines. */
-function frontMatter(text: string): string {
-  const match = /^﻿?---\r?\n([\s\S]*?)\r?\n---\s*(?:\r?\n|$)/.exec(text);
-  return match?.[1] ?? "";
-}
-
 /** Whether a SKILL.md's front matter keeps the skill from its model unasked. */
 export function isUserOnly(text: string): boolean {
-  return /^disable-model-invocation:\s*["']?true["']?\s*$/im.test(frontMatter(text));
+  return skillFront(text.replace(/^\uFEFF/, "")).userOnly;
 }
 
 /**
@@ -110,6 +105,34 @@ const NOT_SERVED_WORDS: Record<NotServedReason, string> = {
 export type ResolvedSkill =
   | { name: string; dir: string; text: string; arguments?: string }
   | { name: string; notServed: NotServedReason };
+
+/**
+ * The working copy's skills a name may match, by name: a skill folder's own
+ * name, then the name its front matter gives, as Claude Code and Pi name
+ * them. A name no skill folder directly under a skills folder answers is
+ * looked for at any depth, as Pi finds a SKILL.md, by its front matter's name
+ * or else its folder's. Every read stays inside the working copy.
+ */
+async function projectSkillsByName(
+  place: SkillPlace,
+  wanted: ReadonlySet<string>,
+): Promise<Map<string, { dir: string; text: string }>> {
+  const found = new Map<string, { dir: string; text: string }>();
+  const add = (name: string | undefined, dir: string, text: string) => {
+    if (name && !found.has(name)) found.set(name, { dir, text });
+  };
+  const listed = (await projectResources(place)).skills;
+  for (const skill of listed) add(skill.name, skill.dir, skill.text);
+  for (const skill of listed) add(skillFront(skill.text).name, skill.dir, skill.text);
+  if ([...wanted].every((name) => found.has(name))) return found;
+  for (const tree of (await projectSkillTrees(place)).trees)
+    for (const file of tree.files) {
+      if (basename(file.path) !== "SKILL.md") continue;
+      const dir = join(tree.root, dirname(file.path));
+      add(skillFront(file.text).name ?? basename(dir), dir, file.text);
+    }
+  return found;
+}
 
 /** The text of the SKILL.md in `dir`, or why it was not served. */
 async function personalSkillText(dir: string): Promise<string | "unreadable"> {
@@ -139,9 +162,7 @@ export async function resolveNamedSkills(
       notServed: place ? ("elsewhere" as const) : ("none" as const),
     }));
   if (named.length === 0) return [];
-  const project = new Map(
-    (await projectResources(place)).skills.map((skill) => [skill.name, skill] as const),
-  );
+  const project = await projectSkillsByName(place, new Set(named.map((skill) => skill.name)));
   const personal = place.personalResources
     ? new Map(
         personalResources(place.personalRoot, new Set(project.keys()), { none: true }).skills.map(
