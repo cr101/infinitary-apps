@@ -36,7 +36,9 @@ a pasted text or a file that rode the message.
   When it starts or plans the task,
   the host keeps on the intent each name that `user_words` holds and the person's typed words of that turn hold too (`typedSkills.ts`);
   the first mate's own words can never name a skill on their own.
-  When the first mate plans first, every part filed from the approved plan carries every skill the plan's ask kept, and follows those its goal calls for.
+  When the first mate plans first, the planning task, an answer task, is told to plan for the skills rather than run them.
+  Every part filed from the approved plan carries every skill the plan's ask kept, marked `skillsFrom: "plan"` (`planChain.ts`),
+  and its brief says they were named for the whole plan and that it follows only those its own goal calls for.
   Those skills ride the task's brief, which a restarted conversation reads again, and a retry of the task on a stronger model keeps them.
   A review started from the task's merge card reads the task's intent without them, since nobody named them for the review.
 
