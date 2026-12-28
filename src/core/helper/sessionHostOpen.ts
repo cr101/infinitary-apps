@@ -24,6 +24,7 @@ import {
   type JobEnds,
 } from "../session/conversationRules";
 import { followCompletions } from "../session/followCompletions";
+import { servingOf } from "../session/namedSkills";
 import {
   LOCAL_MACHINE_ID,
   type ModelSession,
@@ -441,6 +442,7 @@ export class SessionHostOpen {
           secrets: spec.secrets === true,
         };
         held.spec = spec;
+        held.serving = servingOf(sessionSpec);
         held.personal = personal?.held;
         held.backend = binding.backend;
         held.account = this.options.accounts?.of(binding);

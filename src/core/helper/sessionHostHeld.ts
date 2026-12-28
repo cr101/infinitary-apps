@@ -3,6 +3,7 @@ import type { HookRun } from "@shared/hooks";
 import type { SkippedProjectFile } from "@shared/skippedProjectFiles";
 import type { PlacedSpec } from "@shared/work";
 import type { Following } from "../session/followCompletions";
+import type { SkillServing } from "../session/namedSkills";
 import { OpenReads } from "../session/openReads";
 import type { PersonalVersion } from "../session/personalSet";
 import type {
@@ -36,6 +37,12 @@ export type Held = OutboxTask & {
   skippedProjectFiles?: readonly SkippedProjectFile[] | undefined;
   /** Why the open conversation could not write its runbook skills, as it last tried. */
   runbookSkillsUnstaged?: string | undefined;
+  /**
+   * Where the open conversation finds its skills, as it opened here: this
+   * computer's working copy and kept personal set, never the home's spec's
+   * folders (`named-skills-there.md`).
+   */
+  serving?: SkillServing | undefined;
   /** Lets the version folder the open conversation reads go once it ends (`PersonalCopy.forHome`). */
   releasePersonal?: (() => void) | undefined;
   /** The last Pi shell count sent, so another task's job does not repeat it. */
