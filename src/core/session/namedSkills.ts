@@ -82,24 +82,43 @@ export function isUserOnly(text: string): boolean {
   return skillFront(text.replace(/^\uFEFF/, "")).userOnly;
 }
 
+/** Where a session finds the skills it is served, as its spec holds them. */
+export type SkillServing = SkillPlace & { personalResources?: boolean; personalRoot?: string };
+
 /**
- * Where a crewmate's session finds the skills it is served, as its spec
- * holds them; `elsewhere` when the session runs on another computer, whose
- * files this one cannot read.
+ * Where a crewmate's session finds the skills it is served: its spec's place,
+ * read here, or `there`, which asks the computer the session runs on, since
+ * only that computer reads the working copy and personal set it opened with.
  */
 export type ServedSkillPlace =
-  | (SkillPlace & { personalResources?: boolean; personalRoot?: string })
-  | { elsewhere: true };
+  | SkillServing
+  | { there: (named: readonly NamedSkill[]) => Promise<ResolvedSkill[]> };
+
+/** The place a session's spec gives its skills. */
+export function servingOf(spec: {
+  cwd: string;
+  noRepositorySkills?: true;
+  personalResources?: boolean;
+  personalRoot?: string;
+}): SkillServing {
+  return {
+    cwd: spec.cwd,
+    ...(spec.noRepositorySkills ? { noRepositorySkills: true as const } : {}),
+    ...(spec.personalResources ? { personalResources: true } : {}),
+    ...(spec.personalRoot !== undefined ? { personalRoot: spec.personalRoot } : {}),
+  };
+}
 
 /** Why a named skill was not served. */
-export type NotServedReason = "none" | "elsewhere" | "unreadable";
+export type NotServedReason = "none" | "unreadable" | "older" | "unanswered";
 
 // i18n-exempt: served to the crewmate's model, never shown
 const NOT_SERVED_WORDS: Record<NotServedReason, string> = {
   none: "no skill of that name is served to you: none of the working copy's skills has it, nor any of the user's own while Global instructions and skills is on",
-  elsewhere:
-    "your task runs on another computer, and the app reads named skills only on the computer the first mate lives on",
   unreadable: `its SKILL.md could not be read, or is larger than ${PERSONAL_FILE_BYTES / 1024} KB`,
+  older:
+    "your task runs on another computer whose Infinitary cannot read named skills yet; updating Infinitary on that computer fixes it",
+  unanswered: "your task runs on another computer, which did not answer when asked for the skill",
 };
 
 export type ResolvedSkill =
@@ -156,12 +175,9 @@ export async function resolveNamedSkills(
   named: readonly NamedSkill[],
   place: ServedSkillPlace | undefined,
 ): Promise<ResolvedSkill[]> {
-  if (!place || "elsewhere" in place)
-    return named.map((skill) => ({
-      name: skill.name,
-      notServed: place ? ("elsewhere" as const) : ("none" as const),
-    }));
   if (named.length === 0) return [];
+  if (!place) return named.map((skill) => ({ name: skill.name, notServed: "none" as const }));
+  if ("there" in place) return place.there(named);
   const project = await projectSkillsByName(place, new Set(named.map((skill) => skill.name)));
   const personal = place.personalResources
     ? new Map(
