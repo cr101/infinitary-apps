@@ -328,8 +328,8 @@ describe("skills the captain names reach the crewmate (issue 1387)", () => {
     }
   });
 
-  // The captain's choice on the review: words sent through their own command, which a script
-  // or an agent may run, name no skill, on the line or on a later restart.
+  // Words sent through the person's own command, which a script or an agent may run, name no
+  // skill, on the line or on a later restart.
   it("serves nothing for a Crewmate tab line sent through the person's own command", async () => {
     const { crewmate, h } = withSkills();
     const { taskId } = await h.supervisor.intake.commission({

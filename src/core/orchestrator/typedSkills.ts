@@ -26,7 +26,7 @@ export function captainTypedWords(
   if (source.origin !== "captain-turn" || !source.typed || source.spoken) return [];
   return asks.flatMap((ask) => {
     // The captain's own command may be run by a script or an agent of theirs, so only words
-    // typed in a window name a skill (the captain's choice on issue 1387).
+    // typed in a window name a skill (issue 1387).
     if (ask.spoken || ask.takenBackAt !== undefined || ask.through) return [];
     const typed = typedOf(ask.id);
     return typed ? [typed] : [];
