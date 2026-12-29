@@ -10,10 +10,12 @@ import {
   reboot,
   setup,
   tick,
+  workComputer,
 } from "../../../tests/helpers/crewHarness";
 import { GUARD, PRIVACY, plannerWithPlanCard } from "../../../tests/helpers/planCards";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
 import { asTheCommand } from "../askedFromTheCommand";
+import { PI_CONTROL_PROFILE } from "../pi/controlProfile";
 import { seedTask } from "../tasks/seedTask";
 import { parseSpawnIntent } from "./intentBrief";
 import { conversationRestartWake } from "./turnWakes";
@@ -405,5 +407,51 @@ describe("skills the captain names reach the crewmate (issue 1387)", () => {
     for (const part of startedParts())
       await h.supervisor.sessions.interruptCrewmate(part.id, "cancel");
     await tick();
+  });
+  // The app reads named skills only on the first mate's computer, so a task
+  // on another computer is told they are not served there. Its working copy
+  // is on this disk, so reading it here anyway would serve deploy.
+  it("tells a task on another computer that its named skills are not served there", async () => {
+    const crewmate = fakeCrewmate();
+    const work = scratchDir("infinitary-mini-work-");
+    const skill = join(work, ".claude", "skills", "deploy");
+    mkdirSync(skill, { recursive: true });
+    writeFileSync(join(skill, "SKILL.md"), DEPLOY);
+    const h = setup(crewmate, {
+      machines: workComputer("mini-device", "Studio Mac mini", {
+        takesRepoless: () => true,
+        signInWait: () => undefined,
+        signInsOf: async () => undefined,
+        cutOffOf: () => undefined,
+        servingAccount: () => undefined,
+        folders: () => ({
+          work,
+          sessions: join(work, "sessions"),
+          evidence: join(work, "evidence"),
+          temp: join(work, "temp"),
+        }),
+        prepare: async () => ({ cwd: work }),
+        factories: () => ({
+          pi: { backend: "pi", controlProfile: PI_CONTROL_PROFILE, open: async () => crewmate },
+        }),
+        install: async () => ({ outcome: "skipped" }),
+      }),
+    });
+    vi.mocked(h.sessions.open).mockRejectedValueOnce(new Error("Claude is not signed in here."));
+    const { taskId, started } = await h.supervisor.intake.commission({
+      title: "Ship the release",
+      intent: {
+        ...intentOf("/deploy staging"),
+        skills: [{ name: "deploy", arguments: "staging" }],
+      },
+    });
+    await started;
+    h.tasks.placement.setDevice(taskId, "mini-device");
+    await h.supervisor.starts.startQueuedNow(taskId);
+    await vi.waitFor(() => expect(crewmate.promptCalls).not.toHaveLength(0));
+    expect(crewmate.promptCalls[0]).toContain(
+      "The captain also named the skill deploy, which is not served: your task runs on another computer",
+    );
+    expect(crewmate.promptCalls[0]).not.toContain("<named_skill");
   });
 });
