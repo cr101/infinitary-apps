@@ -77,8 +77,6 @@ const IDLE_LET_GO = contractChange("idle-let-go");
 /** The steer order's `first` (`steer-first.md`). */
 const STEER_FIRST = contractChange("steer-first");
 const BACKGROUND_COMMANDS = contractChange("background-commands");
-/** The order that reads named skills there (`named-skills-there.md`). */
-const NAMED_SKILLS_THERE = contractChange("named-skills-there");
 
 /** What asking opens reads of the home's side (`PlacedSessions`). */
 export type OpensReach = {
@@ -305,7 +303,6 @@ export class PlacedOpens {
         takesIdleLetGo: () => this.reach.listsChange(deviceId, IDLE_LET_GO),
         takesFirstSteer: () => this.reach.listsChange(deviceId, STEER_FIRST),
         takesBackgroundCommands: () => this.reach.listsChange(deviceId, BACKGROUND_COMMANDS),
-        takesNamedSkills: () => this.reach.listsChange(deviceId, NAMED_SKILLS_THERE),
         copy: () => placed.record.copy(),
         interrupted: () =>
           `${this.reach.nameOf(deviceId)} quit before this turn finished, so its messages go again.`,
