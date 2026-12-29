@@ -1,9 +1,8 @@
 /**
  * A skill the person names for a task on another computer is read on that
  * computer, which alone reads the working copy and personal set the task's
- * conversation opened with (maintainer review of #3019, "serve named skills on
- * every computer that runs work"); an older computer is never asked
- * (`named-skills-there.md`).
+ * conversation opened with, since a skill there is invisible here; an older
+ * computer is never asked (`named-skills-there.md`).
  */
 import type { WorkOrderChannel } from "@shared/work";
 import { describe, expect, it } from "vitest";
@@ -76,6 +75,30 @@ describe("a skill named for a task on another computer", () => {
     expect(namedSkillsText(read)).toContain(
       "The captain also named the skill deploy, which is not served: your task runs on another computer, which did not answer when asked for the skill",
     );
+  });
+
+  // A computer's answer crosses a connection, so it is checked before a turn
+  // is composed from it, and a name it leaves out cannot leave a reader
+  // waiting on that name forever.
+  it("reads a name the answer leaves out, or an answer out of shape, as unanswered", async () => {
+    const unanswered = {
+      name: "release-notes",
+      notServed: "unanswered",
+    };
+    const partial = session({ lists: true });
+    expect(
+      await partial.placed.namedSkills([
+        { name: "deploy", arguments: "prod" },
+        { name: "release-notes" },
+      ]),
+    ).toEqual([DEPLOY, unanswered]);
+    const garbled = session({
+      lists: true,
+      answer: async () => ({ skills: [{ name: "deploy", dir: "/x", text: 42 }] }),
+    });
+    expect(await garbled.placed.namedSkills([{ name: "deploy" }])).toEqual([
+      { name: "deploy", notServed: "unanswered" },
+    ]);
   });
 
   it("asks in orders the contract takes: 64 names at most, none longer than 128 characters", async () => {

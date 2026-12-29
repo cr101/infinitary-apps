@@ -93,13 +93,22 @@ describe("user-only skills (issue 1387)", () => {
     expect(isUserOnly(RELEASE_NOTES)).toBe(true);
     expect(isUserOnly(DEPLOY.replace("true", "false"))).toBe(false);
     expect(isUserOnly("# Notes\n\ndisable-model-invocation: true\n")).toBe(false);
-    // Front matter is parsed as a session parses it, so a comment after the value counts
-    // (maintainer review of #3019).
+    // Front matter is parsed as a session parses it, so a comment after the value counts.
     const commented = DEPLOY.replace(
       "disable-model-invocation: true",
       "disable-model-invocation: true # only when asked",
     );
     expect(isUserOnly(commented)).toBe(true);
+  });
+
+  it("still reads a skill as user-only when its front matter does not parse", () => {
+    // An unquoted colon in the description breaks the YAML; Antigravity's list must still hide it.
+    const broken = DEPLOY.replace(
+      "description: Deploy the application to production",
+      "description: Deploy: the application: to production",
+    );
+    expect(isUserOnly(broken)).toBe(true);
+    expect(isUserOnly(broken.replace("true", "false"))).toBe(false);
   });
 });
 
@@ -165,7 +174,7 @@ describe("serving named skills (issue 1387)", () => {
   });
 
   // Pi finds a SKILL.md at any depth under a skills folder and names it by its front matter,
-  // so a name reaches such a skill too (maintainer review of #3019).
+  // so a name reaches such a skill too.
   it("serves a skill nested deeper under a skills folder, by its front matter's name", async () => {
     const cwd = project({});
     const dir = join(cwd, ".agents", "skills", "release", "deploy");

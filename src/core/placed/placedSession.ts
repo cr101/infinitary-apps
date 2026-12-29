@@ -15,6 +15,7 @@ import {
   type PlacedState,
   type WorkOrderChannel,
   type WorkOrderResponse,
+  workOrders,
 } from "@shared/work";
 import { claudeModelName } from "../claude/claudeModels";
 import { DeviceOutOfReachError } from "../connection/connection";
@@ -371,12 +372,21 @@ export class PlacedSession implements ModelSession {
       const asked = some.filter((skill) => skill.name.length <= NAMED_SKILL_NAME_MAX);
       if (asked.length === 0) continue;
       try {
-        const { skills } = await this.link.order("inf:session:skills", [
-          { task: this.link.task, skills: asked },
-        ]);
-        read.push(...skills);
+        const { skills } = workOrders["inf:session:skills"].response.parse(
+          await this.link.order("inf:session:skills", [{ task: this.link.task, skills: asked }]),
+        );
+        // A name the answer leaves out reads as unanswered, so every asked
+        // name gets a line and a caller waiting on each one is never stuck.
+        const answered = new Set(skills.map((skill) => skill.name));
+        read.push(
+          ...skills,
+          ...not(
+            asked.filter((skill) => !answered.has(skill.name)),
+            "unanswered",
+          ),
+        );
       } catch {
-        // Out of reach or refused: the turn goes on, and the line says so.
+        // Out of reach, refused or answered out of shape: the turn goes on, and the line says so.
         read.push(...not(asked, "unanswered"));
       }
     }

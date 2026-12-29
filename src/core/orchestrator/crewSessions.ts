@@ -388,7 +388,7 @@ export class CrewSessions {
     spec: Parameters<typeof servingOf>[0],
   ): Promise<void> {
     task.skillPlace = session.namedSkills
-      ? { there: (named) => session.namedSkills?.(named) ?? Promise.resolve([]) }
+      ? { there: session.namedSkills.bind(session) }
       : servingOf(spec);
     // A line sent before this open waits on the lane, its steer not recorded
     // yet; one sent during a read is read on the next pass.
