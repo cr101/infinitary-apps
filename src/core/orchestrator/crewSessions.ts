@@ -34,6 +34,7 @@ import {
   keepsClient,
 } from "../session/conversationRules";
 import { conversationTurn } from "../session/conversationTurns";
+import { servingOf } from "../session/namedSkills";
 import { OpenReads } from "../session/openReads";
 import {
   LOCAL_MACHINE_ID,
@@ -315,27 +316,8 @@ export class CrewSessions {
     const optedIn = this.core.options.personalResourcesEnabled?.() === true;
     spec.personalResources = !spec.fenced && !policy.disablePersonalResources && optedIn;
     if (policy.disableClaudePluginSkills) spec.noClaudePluginSkills = true;
-    task.skillPlace =
-      crewmate.machineId === LOCAL_MACHINE_ID
-        ? {
-            cwd: spec.cwd,
-            ...(spec.noRepositorySkills ? { noRepositorySkills: true as const } : {}),
-            ...(spec.personalResources ? { personalResources: true } : {}),
-            ...(spec.personalRoot !== undefined ? { personalRoot: spec.personalRoot } : {}),
-          }
-        : { elsewhere: true };
+    task.skillPlace = undefined;
     task.namedSkills = undefined;
-    // A line sent before this open waits on the lane, its steer not recorded
-    // yet; one sent during a read is read on the next pass.
-    const unread = () =>
-      tabNames(
-        this.core.options.tasks.crewmateTabWords(task.id),
-        this.core.options.inbox.allFor(task.id),
-      ).filter((skill) => !task.namedSkills?.has(skill.name));
-    for (let named = unread(); named.length > 0; named = unread()) {
-      const read = await readNamedSkills(undefined, named, task.skillPlace);
-      task.namedSkills = new Map([...read, ...(task.namedSkills ?? [])]);
-    }
     const summaryPoint = this.core.options.summaryPoint;
     if (summaryPoint) {
       // Automatic stays the spec's own rule, read from what it was served.
@@ -364,6 +346,7 @@ export class CrewSessions {
     spec.projectFilesSkipped = (files) => noteSkippedProjectFiles(this.core, task.id, files);
     beforeOpen?.(spec.model);
     const session = await factory.open(await opening());
+    await this.readOpenSkills(task, session, spec);
     if (spec.personalResources)
       await notePersonalRead(this.core, task.id, crewmate.machineId, !spec.noClaudePluginSkills);
     // Unopenable: the backend could not take the recorded conversation, or
@@ -389,6 +372,33 @@ export class CrewSessions {
     if (crewmate.resumeToken) this.carries.set(session, carry);
     else carry();
     return session;
+  }
+
+  /**
+   * Reads every skill the task's Crewmate tab lines named into its open
+   * session before the first turn is composed. A session on another computer
+   * answers them as that computer serves skills (`ModelSession.namedSkills`),
+   * since only it reads the working copy and personal set it opened with.
+   */
+  private async readOpenSkills(
+    task: TaskRuntime,
+    session: ModelSession,
+    spec: Parameters<typeof servingOf>[0],
+  ): Promise<void> {
+    task.skillPlace = session.namedSkills
+      ? { there: session.namedSkills.bind(session) }
+      : servingOf(spec);
+    // A line sent before this open waits on the lane, its steer not recorded
+    // yet; one sent during a read is read on the next pass.
+    const unread = () =>
+      tabNames(
+        this.core.options.tasks.crewmateTabWords(task.id),
+        this.core.options.inbox.allFor(task.id),
+      ).filter((skill) => !task.namedSkills?.has(skill.name));
+    for (let named = unread(); named.length > 0; named = unread()) {
+      const read = await readNamedSkills(undefined, named, task.skillPlace);
+      task.namedSkills = new Map([...read, ...(task.namedSkills ?? [])]);
+    }
   }
 
   /** One association writer for starts, replacements, moves and completed turns. */
