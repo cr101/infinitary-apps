@@ -13,6 +13,12 @@ import { promptInput } from "./prompt";
 import { pressRow, recordCard, reportLine, taskKey } from "./rails";
 import { showTabByKeys, taskTabs } from "./taskBrowser";
 import { focusOn, typeInto } from "./windowKeys";
+import {
+  ask,
+  homeAndComputer,
+  projectWithOrigin,
+  stopHomesAndComputers,
+} from "./workComputerSecrets";
 
 /**
  * Issue 1387: a crewmate runs a project skill kept for the user alone
@@ -21,6 +27,8 @@ import { focusOn, typeInto } from "./windowKeys";
  * as `/deploy ...` or `$deploy $release-notes`. Read from the request bodies
  * the stand-in model received; the crewmate is a Pi session.
  */
+
+test.afterEach(stopHomesAndComputers);
 
 // A user-only skill as Claude Code's skills documentation writes one.
 const DEPLOY = `---
@@ -77,7 +85,11 @@ function lastUserText(request: Request): string {
 }
 
 /** The first request whose last user message `holds` accepts. */
-async function requestWith(launched: LaunchedApp, holds: (text: string) => boolean) {
+async function requestWith(
+  launched: LaunchedApp,
+  holds: (text: string) => boolean,
+  timeout = 30_000,
+) {
   let found: Request | undefined;
   await expect
     .poll(
@@ -87,7 +99,7 @@ async function requestWith(launched: LaunchedApp, holds: (text: string) => boole
           .find((request) => holds(lastUserText(request)));
         return found !== undefined;
       },
-      { timeout: 30_000 },
+      { timeout },
     )
     .toBe(true);
   return found as Request;
@@ -173,4 +185,48 @@ test("skills the person names by /name or $name reach the crewmate whole", async
   } finally {
     await launched.close();
   }
+});
+
+// The app reads named skills only on the first mate's computer, so a task that
+// runs on another one is told they are not served there. The Mac mini's working
+// copy sits on this disk and holds deploy, so a home that read it anyway would
+// serve it.
+test("a task on another computer is told the skills it names are not served there", async () => {
+  test.setTimeout(4 * 60_000);
+  const { app, deviceId } = await homeAndComputer([], { secrets: false });
+  const repo = await app.page.evaluate(
+    async ({ path, device }) => {
+      const result = await window.infinitary.repos.setup({ kind: "adopt", path, name: "website" });
+      await window.infinitary.devices.runsOn(result.repo.id, device);
+      return result.repo.id;
+    },
+    { path: projectWithOrigin({ ".agents/skills/deploy/SKILL.md": DEPLOY }), device: deviceId },
+  );
+  const words = "Ship website with $deploy staging.";
+  // e2e-typed-words: the captain names a skill for a task in the project that runs on the Mac mini
+  await ask(app, words, [
+    {
+      name: "spawn_crewmate",
+      args: {
+        title: "Ship website",
+        goal: "Ship website to staging.",
+        user_words: words,
+        repo_id: repo,
+        shape: { skipped_plan_because: "One deploy" },
+      },
+    },
+  ]);
+  // The crewmate's prompt, served or not, rather than the kind question before it.
+  const first = await requestWith(
+    app,
+    (text) =>
+      text.includes("Ship website to staging.") &&
+      (text.includes("the skill deploy") || text.includes('<named_skill name="deploy"')),
+    120_000,
+  );
+  const text = lastUserText(first);
+  expect(text).toContain(
+    "The captain also named the skill deploy, which is not served: your task runs on another computer",
+  );
+  expect(text).not.toContain("<named_skill");
 });
