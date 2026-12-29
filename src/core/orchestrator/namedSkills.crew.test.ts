@@ -363,7 +363,7 @@ describe("skills the captain names reach the crewmate (issue 1387)", () => {
 
   // The plan's parts name no skills of their own, so every part carries every skill the plan's
   // ask named, told it was named for the whole plan; the task that writes the plan is told to
-  // plan for the skills, not to run them (maintainer review of #3019).
+  // plan for the skills, not to run them.
   it("gives every part filed from an approved plan the skills the plan's ask named", async () => {
     const skills = [{ name: "deploy", arguments: "staging" }];
     const h = await plannerWithPlanCard(

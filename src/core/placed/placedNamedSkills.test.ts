@@ -11,16 +11,16 @@ import { seedTask } from "../tasks/seedTask";
  * A skill the person names for a task on another computer is read there, from
  * the personal set the task's conversation opened with, and served in each
  * place a name reaches a crewmate: the task's first prompt, a Crewmate tab line
- * and a conversation that replaces an earlier one (maintainer review of #3019,
- * "serve named skills on every computer that runs work"; docs/named-skills.md).
+ * and a conversation that replaces an earlier one (docs/named-skills.md).
  * The home and the computer are real, composed as `createServices` composes
  * them (`tests/helpers/placedWorld.ts`); only the model stands in.
  */
 
 // Integration budget (docs/test-cohorts.md): a real home and computer over a
-// loopback connection, with a home restart; measured at 2.9 s on hosted Linux,
-// five times that rounded up to a whole 5 s.
-vi.setConfig({ testTimeout: 15_000 });
+// loopback connection, with a home restart; fastest run 3.1 s in a Linux
+// container (node:24) on a Windows PC, not yet on the machine that runs the
+// checks; five times that rounded up to a whole 5 s.
+vi.setConfig({ testTimeout: 20_000 });
 
 // This file is about named skills, not the clamp below the UI (utilityQos.test.ts holds it).
 vi.mock("../utilityQos", async (importOriginal) =>

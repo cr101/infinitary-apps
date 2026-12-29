@@ -77,9 +77,18 @@ export function namedInBoth(asked: string, typed: readonly string[]): NamedSkill
   return [...found.values()];
 }
 
-/** Whether a SKILL.md's front matter keeps the skill from its model unasked. */
+/**
+ * Whether a SKILL.md's front matter keeps the skill from its model unasked.
+ * Front matter that does not parse, such as a description with an unquoted
+ * colon, is read line by line instead, so a broken block that says so still
+ * keeps its skill out of a model's list.
+ */
 export function isUserOnly(text: string): boolean {
-  return skillFront(text.replace(/^\uFEFF/, "")).userOnly;
+  const bare = text.replace(/^\uFEFF/, "");
+  const front = skillFront(bare);
+  if (!front.unparsed) return front.userOnly;
+  const block = /^---\r?\n([\s\S]*?)\r?\n---\s*(?:\r?\n|$)/.exec(bare)?.[1] ?? "";
+  return /^disable-model-invocation:\s*["']?true["']?\s*(?:#.*)?$/im.test(block);
 }
 
 /** Where a session finds the skills it is served, as its spec holds them. */
