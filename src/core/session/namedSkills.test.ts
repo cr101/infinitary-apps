@@ -171,6 +171,10 @@ describe("serving named skills (issue 1387)", () => {
       await resolveNamedSkills([{ name: "deploy" }], { cwd, noRepositorySkills: true }),
     );
     expect(off).toContain("The captain also named the skill deploy, which is not served");
+    const elsewhere = namedSkillsText(
+      await resolveNamedSkills([{ name: "deploy" }], { elsewhere: true }),
+    );
+    expect(elsewhere).toContain("your task runs on another computer");
   });
 
   // Pi finds a SKILL.md at any depth under a skills folder and names it by its front matter,

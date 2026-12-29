@@ -128,10 +128,6 @@ export const PLACED_EVENTS_MAX_PER_REQUEST = 512;
  */
 export const SESSION_COPY_FROM_MAX = 1024;
 
-/** The most skills one `inf:session:skills` order names, and the longest name it takes. */
-export const NAMED_SKILLS_MAX = 64;
-export const NAMED_SKILL_NAME_MAX = 128;
-
 /** A card picture's or project font's bytes, base64: room for the card tool's 8 MiB cap. */
 const PICTURE_DATA_MAX_CHARS = 11_200_000;
 
@@ -1426,45 +1422,6 @@ export const workOrders = {
         }),
       ),
       more: z.boolean(),
-    }),
-  },
-  /**
-   * The skills the person named for the task, each read as the task's open
-   * conversation here is served skills: its working copy, then the person's
-   * own under its policy (docs/named-skills.md), sent only to a computer that
-   * lists `named-skills-there`. Read-only.
-   */
-  "inf:session:skills": {
-    effect: "read",
-    request: z.tuple([
-      z.object({
-        task: placedTaskIdSchema,
-        skills: z
-          .array(
-            z.object({
-              name: z.string().min(1).max(NAMED_SKILL_NAME_MAX),
-              arguments: z.string().optional(),
-            }),
-          )
-          .min(1)
-          .max(NAMED_SKILLS_MAX),
-      }),
-    ]),
-    response: z.object({
-      skills: z.array(
-        z.union([
-          z.object({
-            name: z.string(),
-            dir: z.string(),
-            text: z.string(),
-            arguments: z.string().optional(),
-          }),
-          z.object({
-            name: z.string(),
-            notServed: z.enum(["none", "unreadable", "unanswered"]),
-          }),
-        ]),
-      ),
     }),
   },
   ...workingCopyOrders,

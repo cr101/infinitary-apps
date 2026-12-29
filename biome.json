@@ -684,7 +684,6 @@
         "!src/core/environments/containedOpen.bounded.test.ts",
         "!src/core/placed/arrivingBranchMove.bounded.test.ts",
         "!src/core/placed/placedPersonal.test.ts",
-        "!src/core/placed/placedNamedSkills.test.ts",
         "!src/core/placed/placedAccounts.test.ts",
         "!src/core/placed/placedEarlierPlace.test.ts",
         "!src/core/placed/placedLostPlace.test.ts",

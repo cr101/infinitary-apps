@@ -7,22 +7,18 @@ import type { HookRun } from "@shared/hooks";
 import { CLAUDE_PROVIDER_ID } from "@shared/providers";
 import type { Reasoning } from "@shared/reasoning";
 import type { SkippedProjectFile } from "@shared/skippedProjectFiles";
-import {
-  NAMED_SKILL_NAME_MAX,
-  NAMED_SKILLS_MAX,
-  type PlacedEvent,
-  type PlacedRosterTask,
-  type PlacedState,
-  type WorkOrderChannel,
-  type WorkOrderResponse,
-  workOrders,
+import type {
+  PlacedEvent,
+  PlacedRosterTask,
+  PlacedState,
+  WorkOrderChannel,
+  WorkOrderResponse,
 } from "@shared/work";
 import { claudeModelName } from "../claude/claudeModels";
 import { DeviceOutOfReachError } from "../connection/connection";
 import { orderFrameBytes } from "../connection/orderFrame";
 import { crewmateResume } from "../orchestrator/crewSession";
 import type { ServedInstructions, ServedState } from "../orchestrator/seat";
-import type { NamedSkill, ResolvedSkill } from "../session/namedSkills";
 import {
   type ControlProfile,
   type ModelSession,
@@ -86,8 +82,6 @@ export type PlacedSessionLink = {
   takesFirstSteer(): boolean;
   /** The computer lists the order that moves waiting commands (`background-commands.md`). */
   takesBackgroundCommands(): boolean;
-  /** The computer lists the order that reads named skills (`named-skills-there.md`); absent reads as not. */
-  takesNamedSkills?(): boolean;
   /** Brings the record's copy home up to the computer's. */
   copy(): Promise<void>;
   /** What a turn the computer quit in the middle of failed with, in the person's words. */
@@ -337,46 +331,6 @@ export class PlacedSession implements ModelSession {
       this.link.approval?.(),
       this.link.hooks?.(),
     );
-  }
-
-  async namedSkills(named: readonly NamedSkill[]): Promise<ResolvedSkill[]> {
-    const not = (some: readonly NamedSkill[], notServed: "none" | "older" | "unanswered") =>
-      some.map((skill) => ({ name: skill.name, notServed }));
-    if (named.length === 0) return [];
-    if (!this.link.takesNamedSkills?.()) return not(named, "older");
-    const read: ResolvedSkill[] = [];
-    for (let at = 0; at < named.length; at += NAMED_SKILLS_MAX) {
-      const some = named.slice(at, at + NAMED_SKILLS_MAX);
-      // The order refuses a longer name, and the Agent Skills format allows
-      // none past 64 characters, so no skill there has it.
-      read.push(
-        ...not(
-          some.filter((skill) => skill.name.length > NAMED_SKILL_NAME_MAX),
-          "none",
-        ),
-      );
-      const asked = some.filter((skill) => skill.name.length <= NAMED_SKILL_NAME_MAX);
-      if (asked.length === 0) continue;
-      try {
-        const { skills } = workOrders["inf:session:skills"].response.parse(
-          await this.link.order("inf:session:skills", [{ task: this.link.task, skills: asked }]),
-        );
-        // A name the answer leaves out reads as unanswered, so every asked
-        // name gets a line and a caller waiting on each one is never stuck.
-        const answered = new Set(skills.map((skill) => skill.name));
-        read.push(
-          ...skills,
-          ...not(
-            asked.filter((skill) => !answered.has(skill.name)),
-            "unanswered",
-          ),
-        );
-      } catch {
-        // Out of reach, refused or answered out of shape: the turn goes on, and the line says so.
-        read.push(...not(asked, "unanswered"));
-      }
-    }
-    return read;
   }
 
   async steer(text: string, images?: SessionImage[], order?: string): Promise<void> {

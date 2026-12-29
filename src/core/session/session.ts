@@ -14,7 +14,6 @@ import type { RunbookSkillFiles, ServedRunbook } from "../../shared/runbooks";
 import type { JobOutput } from "../jobs/jobManager";
 import type { ServedInstructions, ServedState } from "../orchestrator/seat";
 import type { ModelRuntime } from "../pi/types";
-import type { NamedSkill, ResolvedSkill } from "./namedSkills";
 import type { BoundTool, CrewmateToolDelegate } from "./tools";
 
 /**
@@ -645,12 +644,6 @@ export type ModelSession = {
   ): Promise<undefined | "unread">;
   /** Into the running turn at its next step; a one-shot rejects. `order` as for `prompt`. */
   steer(text: string, images?: SessionImage[], order?: string): Promise<void>;
-  /**
-   * Each skill the person named, read on the computer the session runs on
-   * as it serves skills (`docs/named-skills.md`); absent on a session here,
-   * whose skills the home reads from its spec.
-   */
-  namedSkills?(named: readonly NamedSkill[]): Promise<ResolvedSkill[]>;
   /**
    * The app's own input that must reach the turn's next request, ahead of
    * the steers still queued, which keep their order: the first mate's

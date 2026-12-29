@@ -22,7 +22,6 @@ import {
   keepsClient,
   type Told,
 } from "../session/conversationRules";
-import { resolveNamedSkills } from "../session/namedSkills";
 import { type ModelSession, type SessionEvent, StoppedBeforeStartError } from "../session/session";
 import { jobEndForHome } from "./jobEndForHome";
 import { heldAccountLeavesOut, LEFT_OUT_HERE } from "./ownAccounts";
@@ -376,15 +375,6 @@ export class SessionHost {
         request as never,
         this.options.policy?.()?.disablePersonalResources === true,
       ) as Promise<WorkOrderResponse<C>>;
-    // A read beside the task's turns, as its open conversation here serves skills.
-    if (channel === "inf:session:skills") {
-      const [ask] = request as WorkOrderRequest<"inf:session:skills">;
-      const serving = this.held.get(ask.task)?.serving;
-      const skills = serving
-        ? await resolveNamedSkills(ask.skills, serving)
-        : ask.skills.map((skill) => ({ name: skill.name, notServed: "unanswered" as const }));
-      return { skills } as WorkOrderResponse<C>;
-    }
     // Outside the task's order of orders: an order waiting on the stuck turn never holds it.
     if (channel === "inf:session:answer-reads") {
       const [ask] = request as WorkOrderRequest<"inf:session:answer-reads">;
@@ -672,7 +662,6 @@ export class SessionHost {
     await session.closed().catch(() => undefined);
     held.releasePersonal?.();
     held.releasePersonal = undefined;
-    held.serving = undefined;
   }
 
   private prompt(
@@ -853,7 +842,6 @@ export class SessionHost {
     }
     held.releasePersonal?.();
     held.releasePersonal = undefined;
-    held.serving = undefined;
   }
 
   /**
