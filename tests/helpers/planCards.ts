@@ -9,7 +9,7 @@ import type { SpawnIntent } from "../../src/core/orchestrator/intentBrief";
 import { EMIT_CARD_TOOL } from "../../src/core/pi/cardTool";
 import { bindTool } from "../../src/core/session/tools";
 import type { StartedPlan } from "../../src/core/tasks/planChain";
-import { fakeCrewmate, intentOf, setup, tick } from "./crewHarness";
+import { fakeCrewmate, intentOf, type SetupExtras, setup, tick } from "./crewHarness";
 
 /** INF-7139's part 2, the captain's own request to Google, as its plan would declare it. */
 export const GOOGLE_REQUEST = {
@@ -107,11 +107,13 @@ export async function plannerWithPlanCard(
   prepare?: (
     h: ReturnType<typeof setup>,
   ) => Record<string, unknown> | undefined | Promise<Record<string, unknown> | undefined>,
+  extras: SetupExtras = {},
   /** What the planning task's intent holds beyond its words, such as the skills its ask named. */
   more: Pick<SpawnIntent, "skills"> = {},
 ) {
   const crewmate = fakeCrewmate();
   const h = setup(crewmate, {
+    ...extras,
     classifier: {
       classify: async () =>
         ({ kind: "research", source: "classifier:test", version: "kc1" }) as const,

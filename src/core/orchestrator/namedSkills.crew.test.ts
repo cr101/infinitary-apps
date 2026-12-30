@@ -378,6 +378,7 @@ describe("skills the captain names reach the crewmate (issue 1387)", () => {
         giveSkills(h);
         return undefined;
       },
+      undefined,
       { skills },
     );
     const plannerBrief = h.crewmate.promptCalls[0] ?? "";
