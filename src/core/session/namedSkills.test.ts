@@ -158,7 +158,9 @@ describe("serving named skills (issue 1387)", () => {
     const text = namedSkillsText(await resolveNamedSkills([{ name: "deploy" }], { cwd }), {
       earlier: true,
     });
-    expect(text).toContain("named these skills in the Crewmate tab or a card reply earlier in this task");
+    expect(text).toContain(
+      "named these skills in the Crewmate tab or a card reply earlier in this task",
+    );
     expect(text).not.toContain("in their own typed words");
   });
 
