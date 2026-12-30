@@ -106,7 +106,7 @@ in the working copy,
 in the list's order,
 with the environment every child process gets (`hostEnv()`),
 as one of the task's programs (`runBoundedCommand`'s `owner`:
-under the crew's memory ceiling, and stopped with everything it started when the task stops),
+under the crew's memory ceiling, with what it leaves running ended as it closes, and stopped with everything it started when the task stops),
 each for at most 30 minutes,
 and stops at the first command that does not pass,
 since a fix changes the commit every later command would run at.

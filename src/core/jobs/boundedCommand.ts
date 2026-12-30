@@ -50,8 +50,9 @@ const SAVED_COMMAND_LINE = `eval "unset ${SAVED_COMMAND_ENV}; $${SAVED_COMMAND_E
  * keeps only the last `outputLimit` bytes instead of being stopped there.
  * It runs for its task (`owner`) as every task program does: under the
  * crew's memory ceiling, in the task's group on Linux and inside the crew
- * job on Windows, and owned by the task (../taskPrograms.ts,
- * docs/windows.md, "Task programs under one memory ceiling").
+ * job on Windows, and owned by the task; what it leaves running ends when it
+ * closes (../taskPrograms.ts, docs/windows.md, "Task programs under one
+ * memory ceiling").
  */
 export function runBoundedCommand(
   command: string,
@@ -118,7 +119,13 @@ export function runBoundedCommand(
       done({ kind: "failed" });
       return;
     }
-    const ended = () => release();
+    // A task's command ends with its group: what it left running in the
+    // background would otherwise outlive the run and its task, and on
+    // Windows its job would stay saved in the crew job for the app's life.
+    const ended = () => {
+      release();
+      if (owner) killGroup({ child, windows, ...(led === undefined ? {} : { led }) }, "SIGKILL");
+    };
     const chunks: Buffer[] = [];
     let bytes = 0;
     const stop = (outcome: BoundedOutcome) => {

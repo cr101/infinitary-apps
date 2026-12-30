@@ -158,6 +158,28 @@ describe("local checks", () => {
     await vi.waitFor(() => expect(alive(started)).toBe(false), { timeout: 10_000 });
   });
 
+  // The second review of issue 1822's first part: a program a check leaves
+  // running ends with the check, rather than outliving the run and its task.
+  it("ends what a check left running when the check closes", async () => {
+    const outside = scratchDir("infinitary-local-checks-leftover-");
+    const marker = join(outside, "left").replaceAll("\\", "/");
+    const leave = join(outside, "leave.js");
+    writeFileSync(
+      leave,
+      [
+        "const { spawn } = require('node:child_process');",
+        "const child = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], { stdio: 'ignore' });",
+        `require('node:fs').writeFileSync(${JSON.stringify(marker)}, String(child.pid));`,
+        "child.unref();",
+      ].join("\n"),
+    );
+    const { deps, written } = world([`node "${leave.replaceAll("\\", "/")}"`]);
+    expect(await runLocalChecks(deps, "t1")).toContain("All 1 local checks passed");
+    expect(written).toHaveLength(1);
+    const left = Number(readFileSync(marker, "utf8"));
+    await vi.waitFor(() => expect(alive(left)).toBe(false), { timeout: 10_000 });
+  });
+
   // The captain's choice on the review of issue 1822's first part: skip
   // container and virtual machine tasks for now, since a listed command would
   // run on the home outside the isolation the person chose.
