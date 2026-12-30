@@ -32,7 +32,8 @@ a pasted text or a file that rode the message.
   under words saying the captain named them earlier and not to redo what the record shows done.
   A name that matched nothing was reported on its own line and is not repeated there.
   A reply a call's voice gives names none.
-  Words typed in a card's reply field but sent with one of its buttons go out with that choice, not as a reply, so they name none either.
+  Words typed in the reply field but sent with a decision card's choice go out with that choice, not as a reply, so they name none either;
+  a note's own button, such as Done, and an ended card's Close send them as a reply, which names skills.
 - **The message that starts or files a task.**
   The first mate's turn on a message naming skills carries a note asking it to keep each name in `user_words` as typed (`SKILL_NAMES_NOTE`, `wakes.ts`).
   When it starts or plans the task,

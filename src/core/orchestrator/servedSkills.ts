@@ -1,5 +1,4 @@
 import { isAnswerKind } from "@shared/routingPolicy";
-import type { MarkedThrough } from "@shared/through";
 import { messageThroughNow } from "../askedFromTheCommand";
 import {
   type NamedSkill,
@@ -75,10 +74,8 @@ export function tabLineThrough(body: WakeBody): Pick<TabLine, "through"> {
 
 type TabLineWords = Pick<
   Extract<WakeFacts, { kind: "crewmate-tab-line" }>,
-  "words" | "captainText"
-> & {
-  through?: MarkedThrough;
-};
+  "words" | "captainText" | "through"
+>;
 
 /** A Crewmate tab line the captain sends now, marked when their own command sent it. */
 export function tabLineNow(words: string, captainText: string): TabLineWords {
@@ -96,7 +93,7 @@ export function tabLineNow(words: string, captainText: string): TabLineWords {
  */
 export function readTabLineSkills(
   task: { skillPlace?: ServedSkillPlace; namedSkills?: NamedSkillReads } | undefined,
-  line: TabLineWords,
+  line: Parameters<typeof tabLineSkills>[0],
 ): Promise<void> | undefined {
   const named = tabLineSkills(line);
   const place = task?.skillPlace;
