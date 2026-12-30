@@ -224,7 +224,7 @@ export function settingKeysOf(settings: ProjectFileSettings): ProjectFileSetting
 type SettingValue = ProjectFileSettings[ProjectFileSettingKey];
 
 /** Whether one setting reads the same in both values; a list is the same only in the same order. */
-function sameValue(a: SettingValue, b: SettingValue): boolean {
+export function sameValue(a: SettingValue, b: SettingValue): boolean {
   if (Array.isArray(a) || Array.isArray(b))
     return (
       Array.isArray(a) &&

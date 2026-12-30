@@ -95,12 +95,18 @@ a branch's own copy of the file is never read for them.
 
 A crewmate runs them with `infinitary-change-axi local-checks` (`run_local_checks`),
 from its working copy on the computer that holds the project;
-a task whose working copy is on another computer has no local checks yet.
+a task whose working copy is on another computer,
+or whose commands run in a container or virtual machine,
+has no local checks yet (`localChecksRunHere`):
+there a listed command would run outside the isolation the person chose,
+so neither the tool, its brief line nor the merge card's state is served.
 The app refuses while the working copy holds uncommitted changes, since a result is recorded against a commit and must mean the files that commit holds.
 Otherwise it runs each command in a shell,
 in the working copy,
 in the list's order,
 with the environment every child process gets (`hostEnv()`),
+as one of the task's programs (`runBoundedCommand`'s `owner`:
+under the crew's memory ceiling, and stopped with everything it started when the task stops),
 each for at most 30 minutes,
 and stops at the first command that does not pass,
 since a fix changes the commit every later command would run at.
@@ -113,6 +119,8 @@ written only by `runLocalChecks`,
 and the crewmate gets the failed command's last lines of output back.
 Nothing retries: a crewmate that fixes the cause commits and runs the list again from the first command.
 No push or merge waits on the result.
+A run declares nothing to the heavy-run line yet (docs/heavy-runs.md),
+so several crewmates running a large list at once are neither queued nor counted.
 
 The merge card names the newest run at the version it offers,
 in projects that live only on the computer too:

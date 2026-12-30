@@ -79,7 +79,7 @@ In a project of several repositories, each repository's file sets only its own s
   Nothing waits on the result.
 - The list holds at most 20 commands of at most 1,000 characters each, and shows on the project's page in **Settings → Projects** while the file sets it.
 
-Local checks run only for tasks whose working copy is on your first mate's computer.
+Local checks run only for tasks whose working copy is on your first mate's computer, and not for tasks whose commands run in a container or virtual machine (**Runs in**).
 
 ## Automations
 

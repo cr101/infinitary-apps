@@ -27,6 +27,7 @@ import { LoadLine } from "../placed/loadLine";
 import { REQUEST_QUIET_MS } from "../session/requestLimit";
 import { UsageStore } from "../storage/usageStore";
 import { seedTask } from "../tasks/seedTask";
+import { seedProject } from "../workspace/seedProject";
 import type { CrewSupervisorOptions } from "./crewSupervisorOptions";
 import { QUEUED_GUIDANCE_LINE } from "./crewTurns";
 
@@ -211,6 +212,49 @@ describe("the sign-in where a project lives", () => {
     expect(await spec?.onCheckChange?.({ pull: 4 })).toContain("ships no change");
     expect(checkChange).not.toHaveBeenCalled();
   });
+
+  // Issue 1822's first part, as its maintainer welcomed it: a project lists
+  // its checks in its settings file, and a crewmate making a change there runs
+  // them through the app; a project with no list sees no change.
+  it.each([
+    { listed: ["pnpm lint", "pnpm test"], served: true },
+    { listed: undefined, served: false },
+  ])(
+    "serves run_local_checks and its brief line only where the applied file lists checks ($served)",
+    async ({ listed, served }) => {
+      const crewmate = fakeCrewmate();
+      const runLocalChecks = vi.fn(async () => "All 2 local checks passed at c0ffee1");
+      // Served beside the change's other delivery tools, which come as a pair.
+      const { supervisor, specs, db, repos } = setup(crewmate, {
+        openChange: vi.fn(async () => "opened"),
+        checkChange: vi.fn(async () => "green"),
+        runLocalChecks,
+      });
+      seedProject(db, {
+        id: "meterlab",
+        name: "Meterlab",
+        path: scratchDir("inf-local-checks-"),
+        origin: "https://github.com/octo/meterlab.git",
+        delivery: "direct-pr",
+      });
+      if (listed) repos.applyFileSettings("meterlab", "c".repeat(40), { localChecks: listed });
+      const { taskId } = await supervisor.intake.commission({
+        title: "Keep the meter's unit",
+        intent: intentOf("a saved meter reading loses its unit"),
+        repoId: "meterlab",
+      });
+      await vi.waitFor(() => expect(crewmate.promptCalls).toHaveLength(1));
+      const brief = crewmate.promptCalls[0] ?? "";
+      expect(brief.includes("This project lists local checks.")).toBe(served);
+      const run = specs[0]?.onRunLocalChecks;
+      if (!served) {
+        expect(run).toBeUndefined();
+        return;
+      }
+      expect(await run?.()).toBe("All 2 local checks passed at c0ffee1");
+      expect(runLocalChecks).toHaveBeenCalledWith(taskId, undefined);
+    },
+  );
 });
 
 /**

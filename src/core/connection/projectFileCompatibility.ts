@@ -1,7 +1,8 @@
-import type {
-  ProjectFileSettingKey,
-  ProjectFileSettings,
-  ProjectSettingChange,
+import {
+  type ProjectFileSettingKey,
+  type ProjectFileSettings,
+  type ProjectSettingChange,
+  sameValue,
 } from "@shared/projectFiles";
 import type { RepoView } from "@shared/repos";
 import { CLOUD } from "@shared/runsIn";
@@ -72,10 +73,7 @@ function olderRepo(repo: RepoView, keys: readonly ProjectFileSettingKey[]): Repo
   if (!file) return repo;
   const { pending, ...rest } = file;
   const keepPending =
-    pending &&
-    keys.every(
-      (key) => JSON.stringify(pending.settings[key]) === JSON.stringify(file.settings[key]),
-    );
+    pending && keys.every((key) => sameValue(pending.settings[key], file.settings[key]));
   return {
     ...repo,
     fileSettings: {

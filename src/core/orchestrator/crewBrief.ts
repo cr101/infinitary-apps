@@ -76,7 +76,7 @@ import {
   withApprovalWords,
   withoutOriginReadLine,
 } from "./intentBrief";
-import { localChecksOf } from "./localCheckRuns";
+import { localChecksServed } from "./localCheckRuns";
 import { questionsAtRisk, questionsLostBy } from "./lostQuestions";
 import { lostComputer, SourceOutOfReach } from "./lostStarts";
 import {
@@ -502,8 +502,8 @@ export class CrewBrief {
       sections.push([renderIntoLine({ into, alone })]);
     }
     if (deliverable === "change") sections.push([CHANGE_AUDIENCE]);
-    // Only where the tool is served: the applied file lists local checks and the working copy is the home's.
-    if (deliverable === "change" && !record?.deviceId && localChecksOf(record, this.options.repos))
+    // Only where the tool is served (`localChecksServed`), so no other crewmate's fixed words grow.
+    if (deliverable === "change" && localChecksServed(record, this.options.repos))
       sections.push([
         // i18n-exempt: served to the crewmate's model, never shown to a person
         `This project lists local checks. Before you push or offer a version, commit, then run them with ${appTool("run_local_checks")}; the merge card shows the newest run at the version it offers.`,

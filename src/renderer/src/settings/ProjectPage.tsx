@@ -885,7 +885,7 @@ function RepositorySettings({
         <PolicyRow
           title={m.settingsProjectsLocalChecks()}
           note={m.settingsProjectsLocalChecksNote()}
-          line={<FileSettingLine repo={repo} setting="localChecks" />}
+          line={<FileSettingLine repo={repo} setting="localChecks" section="local-checks" />}
           wrapsBesideControl
           control={
             <FileSettingValue>

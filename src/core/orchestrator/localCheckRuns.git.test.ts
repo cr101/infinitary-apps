@@ -6,14 +6,14 @@
  * back as failed with nothing retried; docs/project-files.md, "Local checks").
  */
 import { execFileSync } from "node:child_process";
-import { writeFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { LocalCheckRun } from "@shared/localChecks";
 import type { RepoView } from "@shared/repos";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
 import type { TaskRecord } from "../storage/taskRecords";
-import { type LocalCheckDeps, runLocalChecks } from "./localCheckRuns";
+import { type LocalCheckDeps, LocalChecksRunning, runLocalChecks } from "./localCheckRuns";
 
 function git(dir: string, ...args: string[]): string {
   return execFileSync(
@@ -29,7 +29,7 @@ function node(code: number, said = ""): string {
 }
 
 /** A working copy on one commit, and a task in a repository whose applied file lists `commands`. */
-function world(commands: string[] | undefined) {
+function world(commands: string[] | undefined, runsIn: string | null = null) {
   const dir = scratchDir("infinitary-local-checks-");
   git(dir, "init", "--initial-branch=main");
   writeFileSync(join(dir, "README.md"), "Tide tables\n");
@@ -39,6 +39,7 @@ function world(commands: string[] | undefined) {
   const written: LocalCheckRun[][] = [];
   const repo = {
     id: "harbour",
+    runsIn,
     fileSettings: { settings: commands ? { localChecks: commands } : {} },
   } as RepoView;
   let clock = 1_000;
@@ -58,6 +59,21 @@ function world(commands: string[] | undefined) {
     now: () => clock++,
   };
   return { dir, deps, written, head: () => git(dir, "rev-parse", "HEAD") };
+}
+
+/** Whether `pid` is a live process; a zombie waiting for its parent to read it counts as ended. */
+function alive(pid: number): boolean {
+  try {
+    process.kill(pid, 0);
+  } catch {
+    return false;
+  }
+  if (process.platform !== "linux") return true;
+  try {
+    return !/^\d+ \(.*\) Z/.test(readFileSync(`/proc/${pid}/stat`, "utf8"));
+  } catch {
+    return false;
+  }
 }
 
 describe("local checks", () => {
@@ -111,6 +127,44 @@ describe("local checks", () => {
     expect(run.steps.map(({ outcome, exitCode }) => [outcome, exitCode])).toEqual([
       ["changed-files", 0],
     ]);
+  });
+
+  // The review of issue 1822's first part: a check is one of its task's
+  // programs, so the task's end stops it and everything it started.
+  it("stops a running check and the programs it started when its task stops", async () => {
+    const outside = scratchDir("infinitary-local-checks-hold-");
+    const marker = join(outside, "started").replaceAll("\\", "/");
+    const hold = join(outside, "hold.js");
+    writeFileSync(
+      hold,
+      [
+        "const { spawn } = require('node:child_process');",
+        "const child = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], { stdio: 'ignore' });",
+        `require('node:fs').writeFileSync(${JSON.stringify(marker)}, String(child.pid));`,
+        "setInterval(() => {}, 1000);",
+      ].join("\n"),
+    );
+    const { deps, written } = world([`node "${hold.replaceAll("\\", "/")}"`, node(0)]);
+    const running = new LocalChecksRunning();
+    const answer = runLocalChecks({ ...deps, running }, "t1");
+    await vi.waitFor(() => expect(existsSync(marker)).toBe(true), { timeout: 10_000 });
+    const started = Number(readFileSync(marker, "utf8"));
+    running.stop("t1");
+    expect(await answer).toContain("was stopped after");
+    const [run] = written[0] as [LocalCheckRun];
+    expect(run.steps.map(({ outcome, exitCode }) => [outcome, exitCode])).toEqual([
+      ["failed", null],
+    ]);
+    await vi.waitFor(() => expect(alive(started)).toBe(false), { timeout: 10_000 });
+  });
+
+  // The captain's choice on the review of issue 1822's first part: skip
+  // container and virtual machine tasks for now, since a listed command would
+  // run on the home outside the isolation the person chose.
+  it("runs nothing for a task whose commands run in a container", async () => {
+    const { deps, written } = world([node(0)], "docker");
+    expect(await runLocalChecks(deps, "t1")).toContain("container or virtual machine");
+    expect(written).toEqual([]);
   });
 
   it("runs nothing in a project whose applied file lists no local checks", async () => {

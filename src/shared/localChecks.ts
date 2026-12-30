@@ -29,7 +29,7 @@ export type LocalCheckRun = {
   steps: LocalCheckStep[];
 };
 
-/** How many runs a task's record keeps; each run is also a line in its history. */
+/** How many runs a task's record keeps; an older run drops off, since the merge card reads only the newest at its version. */
 export const LOCAL_CHECK_RUNS_KEPT = 20;
 
 /** What the newest run at one version says, as the merge card names it. */

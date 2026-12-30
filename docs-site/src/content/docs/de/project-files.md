@@ -79,7 +79,7 @@ In einem Projekt mit mehreren Repositorys legt die Datei jedes Repositorys nur d
   Nichts wartet auf das Ergebnis.
 - Die Liste enthält höchstens 20 Befehle mit jeweils höchstens 1.000 Zeichen und steht auf der Seite des Projekts unter **Einstellungen → Projekte**, solange die Datei sie festlegt.
 
-Lokale Prüfungen laufen nur für Aufgaben, deren Arbeitskopie auf dem Computer deines ersten Offiziers liegt.
+Lokale Prüfungen laufen nur für Aufgaben, deren Arbeitskopie auf dem Computer deines ersten Offiziers liegt, und nicht für Aufgaben, deren Befehle in einem Container oder einer virtuellen Maschine laufen (**Läuft in**).
 
 ## Automatisierungen {#automations}
 

@@ -79,7 +79,7 @@ En un proyecto de varios repositorios, el archivo de cada repositorio fija solo 
   Nada espera al resultado.
 - La lista tiene como mucho 20 comandos de como mucho 1.000 caracteres cada uno, y aparece en la página del proyecto en **Configuración → Proyectos** mientras el archivo la fije.
 
-Las comprobaciones locales solo se ejecutan para tareas cuya copia de trabajo está en la computadora de tu primer oficial.
+Las comprobaciones locales solo se ejecutan para tareas cuya copia de trabajo está en la computadora de tu primer oficial, y no para tareas cuyos comandos se ejecutan en un contenedor o una máquina virtual (**Se ejecuta dentro de**).
 
 ## Automatizaciones {#automations}
 

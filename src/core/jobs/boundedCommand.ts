@@ -1,8 +1,11 @@
 import { spawn } from "node:child_process";
 import { homedir } from "node:os";
 import { hostEnv } from "../hostEnv";
+import { processRoots } from "../placed/processRoots";
+import { windowsJobs } from "../placed/windowsProcesses";
 import { hostPlatform } from "../platform";
-import { killTree } from "./killTree";
+import { asTaskProgram } from "../taskPrograms";
+import { killGroup } from "./jobManager";
 
 /**
  * How a command the person saved ended: it exited with what it printed, it
@@ -45,6 +48,10 @@ const SAVED_COMMAND_LINE = `eval "unset ${SAVED_COMMAND_ENV}; $${SAVED_COMMAND_E
  * (`cwd`), keeps what it writes to standard error beside its output
  * (`errors`), and may print far more than anyone reads, so with `tail` it
  * keeps only the last `outputLimit` bytes instead of being stopped there.
+ * It runs for its task (`owner`) as every task program does: under the
+ * crew's memory ceiling, in the task's group on Linux and inside the crew
+ * job on Windows, and owned by the task (../taskPrograms.ts,
+ * docs/windows.md, "Task programs under one memory ceiling").
  */
 export function runBoundedCommand(
   command: string,
@@ -56,6 +63,7 @@ export function runBoundedCommand(
     cwd?: string;
     errors?: boolean;
     tail?: boolean;
+    owner?: string;
   },
 ): Promise<BoundedOutcome> {
   return new Promise((settle) => {
@@ -73,26 +81,49 @@ export function runBoundedCommand(
     };
     const windows = hostPlatform() === "win32";
     let child: ReturnType<typeof spawn>;
+    const owner = limits.owner;
+    let led: string | undefined;
+    let release = () => {};
     try {
       const env = limits.env ?? hostEnv();
-      child = spawn(windows ? command : SAVED_COMMAND_LINE, [], {
-        shell: true,
+      const options = {
         cwd: limits.cwd ?? (limits.env ? undefined : homedir()),
         env: windows ? env : { ...env, [SAVED_COMMAND_ENV]: command },
         detached: !windows,
         // A program run every few minutes must not flash a console window.
         windowsHide: true,
-        stdio: ["ignore", "pipe", limits.errors ? "pipe" : "ignore"],
-      });
+        stdio: ["ignore", "pipe", limits.errors ? "pipe" : "ignore"] as [
+          "ignore",
+          "pipe",
+          "pipe" | "ignore",
+        ],
+      };
+      // `/bin/sh -c`, as Node's `shell: true` runs it elsewhere, started first
+      // for Linux's out-of-memory killer and in the task's group.
+      const task =
+        owner && !windows
+          ? asTaskProgram("/bin/sh", ["-c", SAVED_COMMAND_LINE], hostPlatform(), {
+              owner,
+              label: command,
+            })
+          : undefined;
+      child = task
+        ? spawn(task.file, task.args, options)
+        : spawn(windows ? command : SAVED_COMMAND_LINE, [], { ...options, shell: true });
+      if (owner && child.pid !== undefined) {
+        release = processRoots.add(child.pid, owner);
+        if (windows) led = windowsJobs.lead(child.pid, undefined, { owner, label: command });
+      }
     } catch {
       done({ kind: "failed" });
       return;
     }
+    const ended = () => release();
     const chunks: Buffer[] = [];
     let bytes = 0;
     const stop = (outcome: BoundedOutcome) => {
       chunks.length = 0;
-      killTree({ child, windows }, "SIGKILL");
+      killGroup({ child, windows, ...(led === undefined ? {} : { led }) }, "SIGKILL");
       child.stdout?.destroy();
       child.stderr?.destroy();
       done(outcome);
@@ -117,8 +148,12 @@ export function runBoundedCommand(
     };
     child.stdout?.on("data", take);
     child.stderr?.on("data", take);
-    child.once("error", () => done({ kind: "failed" }));
+    child.once("error", () => {
+      ended();
+      done({ kind: "failed" });
+    });
     child.once("close", (code) => {
+      ended();
       const output = Buffer.concat(chunks).toString("utf8");
       chunks.length = 0;
       done({ kind: "exited", code, output });

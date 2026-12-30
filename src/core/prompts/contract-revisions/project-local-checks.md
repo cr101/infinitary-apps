@@ -6,7 +6,7 @@ This revision serves that part.
 
 ## What a crewmate now reads
 
-- A new tool, `run_local_checks` (`infinitary-change-axi local-checks`), served only to a crewmate making a change whose project's applied settings file lists `localChecks` and whose working copy is on the home.
+- A new tool, `run_local_checks` (`infinitary-change-axi local-checks`), served only to a crewmate making a change whose project's applied settings file lists `localChecks`, whose working copy is on the home, and whose commands run in no container or virtual machine.
   Its description says what it runs, that uncommitted changes are refused, that it stops at the first failure and returns its last output, that the app records each result with the commit for the merge card, and that nothing retries.
   It takes no parameters.
 - One sentence in the builder's brief, in the same case only: the project lists local checks, so commit and run them before pushing or offering a version; the merge card shows the newest run at the version it offers.

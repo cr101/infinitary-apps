@@ -8,15 +8,21 @@ const LABEL = said("settleLocalChecksLabel");
 /**
  * The local checks' state on a settle card's fact strip: the newest run at the
  * version on offer, in every delivery, a project that lives only on the
- * computer included (docs/project-files.md, "Local checks"). Undefined when
- * the project lists none and the task never ran any, or no version is on offer.
+ * computer included (docs/project-files.md, "Local checks"). `offered` is the
+ * head the card offers: a local-only offer carries it while its delivery
+ * records none. Undefined when no version is on offer, or when the task ran
+ * none and either the project lists none or the tool was never offered
+ * (`runnable` false: `localChecksRunHere`), since "not run" would then
+ * blame the crewmate for a tool it never had.
  */
 export function localChecksFact(
   listed: readonly string[] | undefined,
-  delivery: TaskDelivery | null | undefined,
+  delivery: Pick<TaskDelivery, "localChecks"> | null | undefined,
+  offered: string | undefined,
+  runnable: boolean,
 ): { dot: FactDotState; label: Said; value: string; rest?: SaidSentence } | undefined {
-  const offered = delivery?.headSha;
-  if (!offered || !(listed?.length || delivery?.localChecks?.length)) return undefined;
+  if (!offered) return undefined;
+  if (!delivery?.localChecks?.length && !(runnable && listed?.length)) return undefined;
   const reading = localCheckReading(delivery?.localChecks, offered);
   const head = offered.slice(0, 7);
   if (reading.kind === "passed")

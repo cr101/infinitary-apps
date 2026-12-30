@@ -11,7 +11,7 @@ import { rigorSchema } from "@shared/rigor";
 import { RIGOR_LABELS } from "@shared/vocabulary";
 import type React from "react";
 import { Button } from "../design";
-import { ProjectFilesLink } from "./ProjectFilesLink";
+import { ProjectFilesLink, type ProjectFilesSection } from "./ProjectFilesLink";
 import { fileSettingWords, PROJECT_POLICY_WORDS } from "./projectsWords";
 import { ROW_GAP, SettingError } from "./settingRows";
 
@@ -28,12 +28,20 @@ export function fromFile(repo: RepoView, key: ProjectFileSettingKey): boolean {
 }
 
 /** The line under a setting the file sets: which file and commit, and where to change it. */
-export function FileSettingLine({ repo, setting }: { repo: RepoView; setting: string }) {
+export function FileSettingLine({
+  repo,
+  setting,
+  section = "settings",
+}: {
+  repo: RepoView;
+  setting: string;
+  section?: ProjectFilesSection;
+}) {
   const commit = repo.fileSettings?.commit;
   if (!commit) return null;
   return (
     <span data-file-setting={setting} style={{ display: "block", color: "var(--fg-2)" }}>
-      {fileSettingWords(commit)} <ProjectFilesLink section="settings" />
+      {fileSettingWords(commit)} <ProjectFilesLink section={section} />
     </span>
   );
 }

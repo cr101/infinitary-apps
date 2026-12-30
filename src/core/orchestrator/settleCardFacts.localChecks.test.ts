@@ -5,7 +5,7 @@
  * "Local checks").
  */
 import type { LocalCheckRun } from "@shared/localChecks";
-import type { RepoDelivery, RepoView } from "@shared/repos";
+import type { RepoDelivery } from "@shared/repos";
 import { describe, expect, it } from "vitest";
 import { seedDelivery } from "../../../tests/helpers/taskDelivery";
 import { openInMemoryDatabase } from "../storage/db";
@@ -31,22 +31,39 @@ function run(commit: string, failAt?: number): LocalCheckRun {
   return { commit, at: now - 60_000, total: LIST.length, steps };
 }
 
-/** The local checks' words on the strip of a task offering OFFERED, or undefined for none. */
+/**
+ * The local checks' words on the strip of a task offering OFFERED, or
+ * undefined for none. A local-only offer names its head on the card's offer
+ * while its delivery records none, so that case reads the strip through the
+ * offer's target, the way the app does.
+ */
 function localChecks(
   localChecks: LocalCheckRun[] | undefined,
   listed: string[] | undefined,
   delivery: RepoDelivery = "direct-pr",
+  where: { deviceId?: string; runsIn?: string } = {},
 ): string | undefined {
   const tasks = new TaskService({ db: openInMemoryDatabase(), strict: true, now: () => now });
   seedTask(tasks, {
     id: "t1",
     title: "Keep the meter's reading",
-    status: "completed",
+    status: where.runsIn ? "queued" : "completed",
     repoId: "r1",
+    ...(where.deviceId ? { deviceId: where.deviceId } : {}),
   });
+  if (where.runsIn) {
+    // Saved as the task starts: a started task keeps it, whatever its project says later.
+    tasks.placement.settleRunsIn("t1", { kind: "project", runsIn: where.runsIn });
+    tasks.starts.dispatch("t1", {
+      workspace: { repoDir: "", worktreeDir: "", branch: "" },
+      accountId: null,
+      assignee: "crewmate",
+    });
+  }
+  const localOnly = delivery === "local-only";
   seedDelivery(tasks, "t1", {
     mode: delivery,
-    headSha: OFFERED,
+    ...(localOnly ? {} : { headSha: OFFERED }),
     ...(localChecks ? { localChecks } : {}),
   });
   const repo = {
@@ -61,7 +78,7 @@ function localChecks(
     } as unknown as CrewSupervisorOptions,
     { now: () => now, taskDelivery: () => delivery, reviewOpen: () => false },
   );
-  const parts = (facts.strip("t1") ?? "")
+  const parts = (facts.strip("t1", "whole", localOnly ? { headSha: OFFERED } : undefined) ?? "")
     .split(/(?=<span class="inf-foot-(?:state|rest|ref)|<\/p>)/)
     .filter((part) => /data-(?:fact|rest)="localChecks"/.test(part));
   if (!parts.length) return undefined;
@@ -91,5 +108,15 @@ describe("a merge card's local checks", () => {
 
   it("shows nothing in a project that lists no local checks and never ran any", () => {
     expect(localChecks(undefined, undefined)).toBeUndefined();
+  });
+
+  it("shows nothing when the working copy is on another computer, where the tool is never offered", () => {
+    expect(localChecks(undefined, LIST, "direct-pr", { deviceId: "m2" })).toBeUndefined();
+  });
+
+  // The captain's choice on the review of issue 1822's first part: skip
+  // container and virtual machine tasks for now, and say so.
+  it("shows nothing when the task's commands run in a container, where the tool is never offered", () => {
+    expect(localChecks(undefined, LIST, "direct-pr", { runsIn: "docker" })).toBeUndefined();
   });
 });

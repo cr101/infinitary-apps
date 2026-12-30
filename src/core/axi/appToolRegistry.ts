@@ -1,8 +1,8 @@
 import { ownTaskCommand } from "./names.ts";
 
 /**
- * The task commands that carry the crew's app tools: six bridge 23 crewmate
- * app tools onto the task channel (INF-9584 part 1, `command-bridge`), and
+ * The task commands that carry the crew's app tools: six bridge 26 of the 29
+ * crewmate app tools onto the task channel (INF-9584 part 1, `command-bridge`), and
  * `infinitary-app-axi` holds an unsafe data reader's own three (`integrations`,
  * `use_integration`, `web_read`), which only its command tool runs, in the
  * app's own process: a reader has no shell and no channel grant

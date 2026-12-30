@@ -79,7 +79,7 @@ Num projeto de vários repositórios, o arquivo de cada repositório define só 
   Nada espera pelo resultado.
 - A lista tem no máximo 20 comandos de no máximo 1.000 caracteres cada, e aparece na página do projeto em **Ajustes → Projetos** enquanto o arquivo a definir.
 
-As verificações locais só rodam para tarefas cuja cópia de trabalho está no computador do seu imediato.
+As verificações locais só rodam para tarefas cuja cópia de trabalho está no computador do seu imediato, e não para tarefas cujos comandos rodam em um contêiner ou máquina virtual (**Roda dentro de**).
 
 ## Automações {#automations}
 

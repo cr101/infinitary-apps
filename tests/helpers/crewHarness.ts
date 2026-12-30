@@ -530,6 +530,7 @@ export type SetupExtras = {
   mergeCardSteps?: CrewSupervisorOptions["mergeCardSteps"];
   validateLocalStory?: CrewSupervisorOptions["validateLocalStory"];
   checkChange?: (taskId: string, input?: CheckChangeInput) => Promise<string>;
+  runLocalChecks?: CrewSupervisorOptions["runLocalChecks"];
   readWorkflow?: CrewSupervisorOptions["readWorkflow"];
   downloadArtifact?: CrewSupervisorOptions["downloadArtifact"];
   closePullRequest?: (taskId: string) => Promise<{ ok: boolean; text: string }>;
@@ -1008,6 +1009,7 @@ export function setup(crewmate: FakeCrewmate, extras: SetupExtras = {}) {
     ...(extras.mergeCardSteps ? { mergeCardSteps: extras.mergeCardSteps } : {}),
     ...(extras.validateLocalStory ? { validateLocalStory: extras.validateLocalStory } : {}),
     ...(extras.checkChange ? { checkChange: extras.checkChange } : {}),
+    ...(extras.runLocalChecks ? { runLocalChecks: extras.runLocalChecks } : {}),
     ...(extras.readWorkflow ? { readWorkflow: extras.readWorkflow } : {}),
     ...(extras.downloadArtifact ? { downloadArtifact: extras.downloadArtifact } : {}),
     ...(extras.readCheckWatch ? { readCheckWatch: extras.readCheckWatch } : {}),

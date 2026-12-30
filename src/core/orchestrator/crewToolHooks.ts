@@ -82,7 +82,7 @@ import { hearServedFacts } from "./crewServedFacts";
 import type { CrewmateSpec } from "./crewSession";
 import type { PersonalLiveDelegate } from "./crewSupervisorOptions";
 import { holdsGithubPair } from "./githubPair";
-import { localChecksOf } from "./localCheckRuns";
+import { localChecksServed } from "./localCheckRuns";
 import { persistentAskFor, persistentNote, startPersistentBudget } from "./persistentAsk";
 import { READER_HIGH_REFUSED, readerReport, readerReportRefusal } from "./readerData";
 import { servedNewestBody, servedNewestWords, servedResolutionForTask } from "./readerResolution";
@@ -1027,11 +1027,11 @@ export class CrewToolHooks {
                   )
                 : check();
             },
-            // Served only where the project's applied file lists local checks and the working
-            // copy is the home's own, so no other crewmate's fixed words grow.
+            // Served only where the app runs them (`localChecksServed`), so no other
+            // crewmate's fixed words grow.
             ...(runLocalChecks &&
             machine === LOCAL_MACHINE_ID &&
-            localChecksOf(record, this.core.options.repos)
+            localChecksServed(record, this.core.options.repos)
               ? {
                   onRunLocalChecks: (signal?: AbortSignal) =>
                     this.core.crewmateCards.afterRedraw(task.id, () =>

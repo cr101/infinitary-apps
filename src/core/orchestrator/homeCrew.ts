@@ -87,7 +87,7 @@ import type { ChangeDelivery } from "./changeDelivery";
 import { CrewSupervisor } from "./crewSupervisor";
 import type { CrewSupervisorOptions } from "./crewSupervisorOptions";
 import type { GithubGatewayService } from "./githubGateway";
-import { runLocalChecks } from "./localCheckRuns";
+import { LocalChecksRunning, runLocalChecks } from "./localCheckRuns";
 import { unreadableDirectionLine } from "./mergeDirections";
 import { runBatchFacts } from "./ownBatches";
 import { withPlaceQuestion } from "./placeQuestion";
@@ -351,6 +351,7 @@ export function startHomeCrew({
     there: (deviceId) => homeDevices.signIns.lastSaid(deviceId)?.accounts,
   });
   const purgedFolders = new PurgedFolderHolds(settings);
+  const localChecks = new LocalChecksRunning();
   const watchRound = new WatchRound(
     {
       runPlace: (taskId) => workflowEvidence.runPlace(taskId),
@@ -669,7 +670,7 @@ export function startHomeCrew({
     checkChange: (taskId, input) =>
       callsByTask(taskId, () => changeDelivery.checkTool.checkForCrew(taskId, input)),
     runLocalChecks: (taskId, signal) =>
-      callsByTask(taskId, () => runLocalChecks({ tasks, repos, now: ticker.now }, taskId, signal)),
+      runLocalChecks({ tasks, repos, now: ticker.now, running: localChecks }, taskId, signal),
     readWorkflow: (taskId, input) => workflowEvidence.read(taskId, input),
     downloadArtifact: (taskId, input) =>
       callsByTask(taskId, () => workflowEvidence.download(taskId, input)),
@@ -690,7 +691,10 @@ export function startHomeCrew({
     batchStanding: batches.standing.bind(batches),
     readBatches: (ask) => readBatches({ repos, batches, tasks, board: boardTasks }, ask),
     readRunBatch: (taskId, run) => runBatchFacts({ tasks, repos, batches, forgeFor }, taskId, run),
-    killJobs: (taskId, also) => jobs.killForOwner(taskId, also),
+    killJobs: (taskId, also) => {
+      jobs.killForOwner(taskId, also);
+      localChecks.stop(taskId);
+    },
     purgedFolders,
     leftovers: leftoverPrograms,
     step,
