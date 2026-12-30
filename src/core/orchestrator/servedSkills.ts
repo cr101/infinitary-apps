@@ -46,7 +46,7 @@ export async function briefSkillsText(
   return namedSkillsText(await resolveNamedSkills(named, place), lead ? { lead } : undefined);
 }
 
-/** The skills a Crewmate tab line's typed words name. */
+/** The skills a Crewmate tab line's or card reply's typed words name. */
 export function tabLineSkills(facts: {
   words: string;
   captainText?: string;
@@ -84,7 +84,7 @@ export function tabLineNow(words: string, captainText: string): TabLineWords {
 }
 
 /**
- * Reads the skills a Crewmate tab line names into its task's open session
+ * Reads the skills a Crewmate tab line or card reply names into its task's open session
  * before the line is queued, so the turn that serves it finds their text
  * already read; undefined when there is nothing to read. A task with no
  * session place yet reads them as its conversation opens, so the line must
@@ -103,7 +103,7 @@ export function readTabLineSkills(
   });
 }
 
-/** `message` with the text of the skills its Crewmate tab line names, as `reads` holds them. */
+/** `message` with the text of the skills its Crewmate tab line or card reply names, as `reads` holds them. */
 export function withTabLineSkills(
   message: string,
   body: WakeBody,
@@ -114,7 +114,7 @@ export function withTabLineSkills(
 }
 
 /**
- * Each name the task's Crewmate tab lines named, once, in the order first
+ * Each name the task's Crewmate tab lines and card replies named, once, in the order first
  * named: those its record keeps (`tabWords`), then those of lines still
  * waiting on its lane.
  */
@@ -164,7 +164,7 @@ function servedText(
   return resolved.length > 0 ? namedSkillsText(resolved, options) : undefined;
 }
 
-/** The text of the skills a Crewmate tab line names, as `reads` holds them; undefined when it names none. */
+/** The text of the skills a Crewmate tab line or card reply names, as `reads` holds them; undefined when it names none. */
 export function tabLineSkillsText(
   facts: WakeFacts,
   reads: NamedSkillReads | undefined,
@@ -174,7 +174,7 @@ export function tabLineSkillsText(
 }
 
 /**
- * The skills a task's Crewmate tab lines named, each once in the order first
+ * The skills a task's Crewmate tab lines and card replies named, each once in the order first
  * named, with the arguments of its latest naming, keeping only those served:
  * an unmatched name was reported on its own line already.
  */
@@ -203,8 +203,8 @@ export function mayNameSkills(facts: WakeFacts | undefined): boolean {
 }
 
 /**
- * `rows` with the named skills' text on each Crewmate tab line that names
- * some, and on each restart's row the skills the task's Crewmate tab lines
+ * `rows` with the named skills' text on each Crewmate tab line or card reply that names
+ * some, and on each restart's row the skills the task's Crewmate tab lines and card replies
  * named (`tabWords`, in the order sent), as `reads` holds them; the copies
  * are never written back.
  */
