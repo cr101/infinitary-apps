@@ -14,7 +14,7 @@ import {
 } from "../../../tests/helpers/crewHarness";
 import { GUARD, PRIVACY, plannerWithPlanCard } from "../../../tests/helpers/planCards";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
-import { asTheCommand } from "../askedFromTheCommand";
+import { asTheCommand, asTheVoice } from "../askedFromTheCommand";
 import { EMIT_CARD_TOOL } from "../pi/cardTool";
 import { PI_CONTROL_PROFILE } from "../pi/controlProfile";
 import { bindTool } from "../session/tools";
@@ -461,7 +461,8 @@ describe("skills the captain names reach the crewmate (issue 1387)", () => {
 
   // A reply under a crewmate's card is the captain's typed words too, so it
   // names skills as a Crewmate tab line does, and a restart serves them again.
-  it("serves the skills a reply under the crewmate's card names, but none sent through the command", async () => {
+  // A reply a call's voice gives holds the voice model's words, so it names none.
+  it("serves the skills a reply under the crewmate's card names, but none sent through the command or a call's voice", async () => {
     const { crewmate, h } = withSkills();
     const { taskId } = await h.supervisor.intake.commission({
       title: "Ship the release",
@@ -481,19 +482,27 @@ describe("skills the captain names reach the crewmate (issue 1387)", () => {
     await asTheCommand(async () => h.supervisor.cardActions.replyToCard(card.id, "/deploy prod"));
     await vi.waitFor(() => expect(served(crewmate)).toContain("/deploy prod"));
     expect(served(crewmate)).not.toContain("Deploy prod to production:");
+    await asTheVoice(async () => h.supervisor.cardActions.replyToCard(card.id, "/deploy tonight"));
+    await vi.waitFor(() => expect(served(crewmate)).toContain("/deploy tonight"));
+    expect(served(crewmate)).not.toContain("Deploy tonight to production:");
     const restart = conversationRestartWake({
       restart: { from: "earlier-conversation", changed: "context" },
       taskKey: "INF-1",
     });
     const [row] = h.supervisor.sessions.withStandingNow(taskId, [restart]);
-    expect(row ? renderWake(row) : "").toContain("Deploy staging to production:");
+    const restarted = row ? renderWake(row) : "";
+    expect(restarted).toContain("Deploy staging to production:");
+    expect(restarted).not.toContain("Deploy prod to production:");
+    expect(restarted).not.toContain("Deploy tonight to production:");
     // After the app restarts, the record's replies are read again, and the command's names none.
     h.supervisor.disposeAll();
     const next = reboot(h, async () => fakeCrewmate(), { tasks: h.tasks, inbox: h.inbox });
     next.setFirstmateHooks({ notifyOp: () => {}, retryConverse: () => {} });
     await next.sessions.resumeTask(taskId, "lane-resume");
     const [reopened] = next.sessions.withStandingNow(taskId, [restart]);
-    expect(reopened ? renderWake(reopened) : "").toContain("Deploy staging to production:");
+    const reread = reopened ? renderWake(reopened) : "";
+    expect(reread).toContain("Deploy staging to production:");
+    expect(reread).not.toContain("Deploy tonight to production:");
     await next.sessions.interruptCrewmate(taskId, "cancel");
     await tick();
     next.disposeAll();

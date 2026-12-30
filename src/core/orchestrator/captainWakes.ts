@@ -310,8 +310,8 @@ export type CaptainFacts =
        * the record cite as theirs, so a file's content is never quoted as something they typed.
        */
       files?: string;
-      /** The captain's own command sent the reply, so its words name no skill (issue 1387). */
-      through?: Through;
+      /** The captain's own command or a call's voice sent the reply, so its words name no skill (issue 1387). */
+      through?: MarkedThrough;
       /** The text of the skills the reply names, as a Crewmate tab line's `skills`. */
       skills?: string;
       /**

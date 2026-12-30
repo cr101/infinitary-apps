@@ -1,4 +1,5 @@
 import { isAnswerKind } from "@shared/routingPolicy";
+import type { MarkedThrough } from "@shared/through";
 import { messageThroughNow } from "../askedFromTheCommand";
 import {
   type NamedSkill,
@@ -74,8 +75,10 @@ export function tabLineThrough(body: WakeBody): Pick<TabLine, "through"> {
 
 type TabLineWords = Pick<
   Extract<WakeFacts, { kind: "crewmate-tab-line" }>,
-  "words" | "captainText" | "through"
->;
+  "words" | "captainText"
+> & {
+  through?: MarkedThrough;
+};
 
 /** A Crewmate tab line the captain sends now, marked when their own command sent it. */
 export function tabLineNow(words: string, captainText: string): TabLineWords {

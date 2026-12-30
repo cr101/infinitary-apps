@@ -20,7 +20,7 @@ import {
 import { isFeedbackRequest } from "@shared/feedback";
 import { isTurnReferencedFile, type TurnFile } from "@shared/pictureSets";
 import { unknownOpenCardRefusal } from "@shared/refusalList";
-import { messageThroughNow } from "../askedFromTheCommand";
+import { throughNow } from "../askedFromTheCommand";
 import { keepFiles, keepImages } from "../attachments";
 import { type MessageFile, withKeptFiles, withPastedFiles } from "../overflow";
 import { TaskService } from "../tasks/taskService";
@@ -210,7 +210,9 @@ export class CardReplies {
         type: "firstmate_note",
         text: askedUnderCardLine(crewmate, card.title),
       });
-      const through = messageThroughNow();
+      // A reply a call's voice gave carries the words the voice model wrote, so like one the
+      // captain's own command sent it names no skill.
+      const through = throughNow();
       const reply = (given?: string): TypedWake => ({
         facts: {
           kind: "thread-reply",
