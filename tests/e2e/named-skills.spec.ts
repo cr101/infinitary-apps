@@ -7,10 +7,12 @@ import { INFO_TAB_LABEL } from "../../src/shared/taskBrowser";
 import { scratchDir } from "../helpers/scratchDirs";
 import { waitForFirstmateIdle } from "./crew";
 import { crewComposer, crewmateView } from "./crewmateTab";
+import { THREAD_CARD_TITLE, THREAD_PROMPT_MARKER } from "./crewScripts";
 import { type LaunchedApp, launchApp } from "./launch";
 import { SPAWN_PROMPT_MARKER } from "./mockProvider";
 import { promptInput } from "./prompt";
 import { pressRow, recordCard, reportLine, taskKey } from "./rails";
+import { cardReply, shownCard, shownEntry } from "./stack";
 import { showTabByKeys, taskTabs } from "./taskBrowser";
 import { focusOn, typeInto } from "./windowKeys";
 import {
@@ -23,8 +25,8 @@ import {
 /**
  * Issue 1387: a crewmate runs a project skill kept for the user alone
  * (`disable-model-invocation: true`) when the person names it in their own
- * typed words - in the message that starts the task, or in the Crewmate tab
- * as `/deploy ...` or `$deploy $release-notes`. Read from the request bodies
+ * typed words - in the message that starts the task, in the Crewmate tab
+ * as `/deploy ...` or `$deploy $release-notes`, or in a reply under its card. Read from the request bodies
  * the stand-in model received; the crewmate is a Pi session.
  */
 
@@ -181,6 +183,25 @@ test("skills the person names by /name or $name reach the crewmate whole", async
       const text = lastUserText(request);
       expect(text).toContain('<named_skill name="deploy"');
       expect(text).toContain("The captain also named the skill lint, which is not served");
+    });
+
+    await test.step("a reply /deploy under the crewmate's card serves the skill", async () => {
+      await waitForFirstmateIdle(page, 30_000);
+      // The task card stays in front of a new card until it is hidden.
+      await shownEntry(page).getByRole("button", { name: "Hide", exact: true }).click();
+      const input = promptInput(page);
+      await input.click();
+      await input.fill(`${SPAWN_PROMPT_MARKER} ${THREAD_PROMPT_MARKER} from print-shop`);
+      await input.press("Enter");
+      await expect(shownCard(page, THREAD_CARD_TITLE)).toBeVisible({ timeout: 30_000 });
+      const reply = cardReply(page);
+      await reply.field.click();
+      await reply.field.fill("/deploy tonight");
+      await reply.send.click();
+      const request = await requestWith(launched, (text) =>
+        text.includes("Deploy tonight to production:"),
+      );
+      keep(testInfo, "card-reply.json", request);
     });
   } finally {
     await launched.close();
