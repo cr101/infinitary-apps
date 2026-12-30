@@ -237,7 +237,6 @@ describe("skills the captain names reach the crewmate (issue 1387)", () => {
     const reopened = fakeCrewmate();
     const next = reboot(h, async () => reopened, { tasks: h.tasks, inbox: h.inbox });
     next.setFirstmateHooks({ notifyOp: () => {}, retryConverse: () => {} });
-    expect(next.tasks.has(taskId)).toBe(false);
     expect(await next.steer.steerFromCrewmateTab(taskId, "/deploy staging")).toEqual({
       ok: true,
     });

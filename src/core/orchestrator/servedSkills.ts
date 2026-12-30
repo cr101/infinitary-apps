@@ -66,7 +66,7 @@ export function tabLineOf(facts: WakeFacts): TabLine | undefined {
 }
 
 /** A Crewmate tab line's `through`, which its steer's record keeps beside the captain's words. */
-export function tabLineThrough(body: WakeBody): { through?: string } {
+export function tabLineThrough(body: WakeBody): Pick<TabLine, "through"> {
   return typeof body !== "string" && body.facts.kind === "crewmate-tab-line" && body.facts.through
     ? { through: body.facts.through }
     : {};
