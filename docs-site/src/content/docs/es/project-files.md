@@ -61,6 +61,26 @@ Un ajuste que el archivo nombra aparece en la página del proyecto con el archiv
 Un ajuste que el archivo omite sigue siendo tuyo para cambiarlo en Configuración, y quitar un ajuste del archivo devuelve el valor que guardó Configuración.
 En un proyecto de varios repositorios, el archivo de cada repositorio fija solo los ajustes de ese repositorio.
 
+## Comprobaciones locales {#local-checks}
+
+`settings.json` también puede listar las comprobaciones locales del repositorio: comandos que tus tripulantes hacen que Infinitary ejecute, en orden, antes de ofrecer un cambio.
+
+```json
+{
+  "localChecks": ["pnpm lint", "pnpm test"]
+}
+```
+
+- Infinitary los ejecuta en la copia de trabajo de la tarea, en la confirmación que ofrece el tripulante, y se niega mientras la copia de trabajo tenga cambios sin confirmar.
+- Se detiene en el primer comando que falla y le da al tripulante la última salida de ese comando.
+  Nada se vuelve a ejecutar por sí solo: el tripulante corrige la causa, confirma y vuelve a ejecutar la lista desde el primer comando.
+- Un comando que termina bien pero cambia archivos, como un formateador, cuenta como fallido, ya que su resultado describiría archivos que la confirmación no contiene.
+- La tarjeta de fusión muestra la ejecución más reciente en la versión que ofrece: que todos los comandos pasaron, cuál falló o que ninguno se ejecutó en esa versión.
+  Nada espera al resultado.
+- La lista tiene como mucho 20 comandos de como mucho 1.000 caracteres cada uno, y aparece en la página del proyecto en **Configuración → Proyectos** mientras el archivo la fije.
+
+Las comprobaciones locales solo se ejecutan para tareas cuya copia de trabajo está en la computadora de tu primer oficial.
+
 ## Automatizaciones {#automations}
 
 Cada automatización son dos archivos con el mismo nombre, su clave: letras minúsculas y números en palabras unidas por guiones, como `weekly-tidy`, de como mucho 64 caracteres.

@@ -82,6 +82,7 @@ import { hearServedFacts } from "./crewServedFacts";
 import type { CrewmateSpec } from "./crewSession";
 import type { PersonalLiveDelegate } from "./crewSupervisorOptions";
 import { holdsGithubPair } from "./githubPair";
+import { localChecksOf } from "./localCheckRuns";
 import { persistentAskFor, persistentNote, startPersistentBudget } from "./persistentAsk";
 import { READER_HIGH_REFUSED, readerReport, readerReportRefusal } from "./readerData";
 import { servedNewestBody, servedNewestWords, servedResolutionForTask } from "./readerResolution";
@@ -890,6 +891,7 @@ export class CrewToolHooks {
     | "onOpenChange"
     | "onShowMergeCard"
     | "onCheckChange"
+    | "onRunLocalChecks"
     | "onReadWorkflow"
     | "onDownloadArtifact"
     | "onGithubRead"
@@ -940,6 +942,7 @@ export class CrewToolHooks {
       openChange,
       mergeCardSteps,
       checkChange,
+      runLocalChecks,
       readWorkflow,
       downloadArtifact,
       githubRead,
@@ -1024,6 +1027,18 @@ export class CrewToolHooks {
                   )
                 : check();
             },
+            // Served only where the project's applied file lists local checks and the working
+            // copy is the home's own, so no other crewmate's fixed words grow.
+            ...(runLocalChecks &&
+            machine === LOCAL_MACHINE_ID &&
+            localChecksOf(record, this.core.options.repos)
+              ? {
+                  onRunLocalChecks: (signal?: AbortSignal) =>
+                    this.core.crewmateCards.afterRedraw(task.id, () =>
+                      runLocalChecks(task.id, signal),
+                    ),
+                }
+              : {}),
           }
         : {}),
       // An operation reads and reruns workflow runs with no pull request: its

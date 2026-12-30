@@ -1,0 +1,121 @@
+/**
+ * A project's local checks, run by the app for a crewmate in a real working
+ * copy with real commands (issue 1822, as its maintainer welcomed it: the
+ * app runs the listed commands at the exact commit the crewmate offers,
+ * records each command, its result and that commit, and hands a failure
+ * back as failed with nothing retried; docs/project-files.md, "Local checks").
+ */
+import { execFileSync } from "node:child_process";
+import { writeFileSync } from "node:fs";
+import { join } from "node:path";
+import type { LocalCheckRun } from "@shared/localChecks";
+import type { RepoView } from "@shared/repos";
+import { describe, expect, it } from "vitest";
+import { scratchDir } from "../../../tests/helpers/scratchDirs";
+import type { TaskRecord } from "../storage/taskRecords";
+import { type LocalCheckDeps, runLocalChecks } from "./localCheckRuns";
+
+function git(dir: string, ...args: string[]): string {
+  return execFileSync(
+    "git",
+    ["-C", dir, "-c", "user.name=Test", "-c", "user.email=test@localhost", ...args],
+    { encoding: "utf8" },
+  ).trim();
+}
+
+/** A command line every shell runs the same: node, exiting with `code` after printing `said`. */
+function node(code: number, said = ""): string {
+  return `node -e "console.log('${said}'); process.exit(${code})"`;
+}
+
+/** A working copy on one commit, and a task in a repository whose applied file lists `commands`. */
+function world(commands: string[] | undefined) {
+  const dir = scratchDir("infinitary-local-checks-");
+  git(dir, "init", "--initial-branch=main");
+  writeFileSync(join(dir, "README.md"), "Tide tables\n");
+  git(dir, "add", "-A");
+  git(dir, "commit", "-m", "init");
+  const record = { id: "t1", repoId: "harbour", worktreeDir: dir } as TaskRecord;
+  const written: LocalCheckRun[][] = [];
+  const repo = {
+    id: "harbour",
+    fileSettings: { settings: commands ? { localChecks: commands } : {} },
+  } as RepoView;
+  let clock = 1_000;
+  const deps: LocalCheckDeps = {
+    tasks: {
+      get: (id) => (id === record.id ? record : undefined),
+      delivery: {
+        recordChangeEvidence: (_id, facts) => {
+          if (facts.localChecks) {
+            written.push(facts.localChecks);
+            record.delivery = { mode: "direct-pr", localChecks: facts.localChecks };
+          }
+        },
+      },
+    },
+    repos: { get: (id) => (id === repo.id ? repo : undefined) },
+    now: () => clock++,
+  };
+  return { dir, deps, written, head: () => git(dir, "rev-parse", "HEAD") };
+}
+
+describe("local checks", () => {
+  it("runs every command in order at the committed head and records each result", async () => {
+    const { deps, written, head } = world([node(0, "lint ok"), node(0, "tests ok")]);
+    const answer = await runLocalChecks(deps, "t1");
+    expect(written).toHaveLength(1);
+    const [run] = written[0] as [LocalCheckRun];
+    expect(run.commit).toBe(head());
+    expect(run.total).toBe(2);
+    expect(run.steps.map(({ command, outcome, exitCode }) => [command, outcome, exitCode])).toEqual(
+      [
+        [node(0, "lint ok"), "passed", 0],
+        [node(0, "tests ok"), "passed", 0],
+      ],
+    );
+    expect(answer).toContain(`All 2 local checks passed at ${head().slice(0, 7)}`);
+  });
+
+  it("stops at the first failure, hands back its output and retries nothing", async () => {
+    const { deps, written } = world([node(0), node(3, "lint found 2 problems"), node(0)]);
+    const answer = await runLocalChecks(deps, "t1");
+    const [run] = written[0] as [LocalCheckRun];
+    expect(run.total).toBe(3);
+    expect(run.steps.map(({ outcome, exitCode }) => [outcome, exitCode])).toEqual([
+      ["passed", 0],
+      ["failed", 3],
+    ]);
+    expect(answer).toContain("Local check 2 of 3 failed");
+    expect(answer).toContain("lint found 2 problems");
+    // A second run is the crewmate's call, and both stay on the record.
+    await runLocalChecks(deps, "t1");
+    expect(written.at(-1)).toHaveLength(2);
+  });
+
+  it("refuses a working copy with uncommitted changes, running and recording nothing", async () => {
+    const { dir, deps, written } = world([node(0)]);
+    writeFileSync(join(dir, "README.md"), "Tide tables, edited\n");
+    const answer = await runLocalChecks(deps, "t1");
+    expect(answer).toContain("not committed");
+    expect(written).toEqual([]);
+  });
+
+  // The Dec 20 comment on issue 1822: a step that rewrites files must not
+  // pass on files the commit does not hold.
+  it("fails a command that exits 0 but leaves the working copy changed", async () => {
+    const formatter = `node -e "require('fs').appendFileSync('README.md', 'formatted\\n')"`;
+    const { deps, written } = world([formatter, node(0)]);
+    await runLocalChecks(deps, "t1");
+    const [run] = written[0] as [LocalCheckRun];
+    expect(run.steps.map(({ outcome, exitCode }) => [outcome, exitCode])).toEqual([
+      ["changed-files", 0],
+    ]);
+  });
+
+  it("runs nothing in a project whose applied file lists no local checks", async () => {
+    const { deps, written } = world(undefined);
+    expect(await runLocalChecks(deps, "t1")).toContain("lists no localChecks");
+    expect(written).toEqual([]);
+  });
+});

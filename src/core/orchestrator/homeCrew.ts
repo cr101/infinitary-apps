@@ -87,6 +87,7 @@ import type { ChangeDelivery } from "./changeDelivery";
 import { CrewSupervisor } from "./crewSupervisor";
 import type { CrewSupervisorOptions } from "./crewSupervisorOptions";
 import type { GithubGatewayService } from "./githubGateway";
+import { runLocalChecks } from "./localCheckRuns";
 import { unreadableDirectionLine } from "./mergeDirections";
 import { runBatchFacts } from "./ownBatches";
 import { withPlaceQuestion } from "./placeQuestion";
@@ -667,6 +668,8 @@ export function startHomeCrew({
     validateLocalStory: (taskId) => changeDelivery.publication.validateLocalStory(taskId),
     checkChange: (taskId, input) =>
       callsByTask(taskId, () => changeDelivery.checkTool.checkForCrew(taskId, input)),
+    runLocalChecks: (taskId, signal) =>
+      callsByTask(taskId, () => runLocalChecks({ tasks, repos, now: ticker.now }, taskId, signal)),
     readWorkflow: (taskId, input) => workflowEvidence.read(taskId, input),
     downloadArtifact: (taskId, input) =>
       callsByTask(taskId, () => workflowEvidence.download(taskId, input)),

@@ -404,7 +404,7 @@ which its command is generated from,
 | --- | --- |
 | `infinitary-task-axi` | `report` (`report`), `progress` (`note_progress`), `followup` (`file_followup`), `program` (`start_program`), `tasks` (`tasks`), `conversation` (`conversation`), `sql` (`sql`), `guide` (`guide`) |
 | `infinitary-card-axi` | `emit` (`emit_card`), `close` (`close_card`), `reply` (`reply`), `revise-action` (`revise_required_action`) |
-| `infinitary-change-axi` | `prepare` (`prepare_change`), `open` (`open_change`), `check` (`check_change`), `merge-card` (`show_merge_card`) |
+| `infinitary-change-axi` | `prepare` (`prepare_change`), `open` (`open_change`), `check` (`check_change`), `merge-card` (`show_merge_card`), `local-checks` (`run_local_checks`) |
 | `infinitary-forge-axi` | `read` (`github_read`), `write` (`github_write`), `workflow` (`read_workflow`), `artifact` (`download_artifact`) |
 | `infinitary-knowledge-axi` | `search` (`knowledge`), `record` (`record_knowledge`) |
 | `infinitary-panel-axi` | `lint` (`lint_panel`), `place` (`place_panel`), `capture` (`capture_panel`) — home only; on the first mate's computer, `capture` with `--folder` and `--samples` also in a task with no project |
@@ -474,7 +474,7 @@ and `note_progress` strip `requestId`,
 `nextPath: null`,
 and plentiful `rateLimit` while preserving gateway `note` and `retryAfterSeconds` and emitting compact TOON.
 Tool repetition (`SessionCompletionStore`) and the transcript view (`crewTranscript`) recognize a bridged command and verb as the underlying tool it calls.
-Every served crewmate mention of the 28 bridged tools (prompts,
+Every served crewmate mention of the 29 bridged tools (prompts,
 tool descriptions and parameters,
 refusals,
 wakes,
@@ -891,7 +891,7 @@ the prompt's `;` line,
 and a small object's fields given a flag each,
 refused beside its JSON or with a value of the wrong kind and named in the refusal's flag list and help,
 and a `--<flag>-json` value written `@<file>` read from that file;
-`appToolHelp.test.ts` reads every flag's help back for all 28 tools as a crewmate is served them,
+`appToolHelp.test.ts` reads every flag's help back for all 29 tools as a crewmate is served them,
 at every depth,
 concise and `--full`,
 and holds that it gives each field,

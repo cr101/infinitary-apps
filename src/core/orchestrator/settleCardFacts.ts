@@ -85,6 +85,7 @@ import type { CrewSupervisorOptions } from "./crewSupervisorOptions";
 import { draftApprovalWords, draftNamesChanges, draftOnlyWords } from "./draftApprovalWords";
 import { currentHandoff } from "./draftHandoff";
 import { LineReadings, type LinesAsked, type Sharing } from "./lineReadings";
+import { localChecksFact } from "./localCheckFact";
 import { ownChangeLines } from "./ownChangeLines";
 import { offeredDraftReview, offeredPullReview, owedProjectReview } from "./pullReviews";
 import { batchCheck } from "./settleBatchCheck";
@@ -668,6 +669,8 @@ export class SettleFacts {
         ],
       );
     }
+    const local = localChecksFact(repo?.fileSettings?.settings.localChecks, factsDelivery);
+    if (local) state("localChecks", local.dot, local.label, local.value, local.rest);
     const batch = factsDelivery ? batchCheck(factsDelivery) : undefined;
     if (batch) {
       state("batch", batch.dot, BATCH_CHECK_SAID.label, batch.value, batch.rest);

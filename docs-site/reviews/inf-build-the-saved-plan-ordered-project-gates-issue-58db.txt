@@ -1,0 +1,11 @@
+reviewed ar/project-files.md #local-checks read=104c63dd7dbb7aa1 lines=a9ac90a8,66dfe617,8d78da3b,88819c8f,bcb14100,a05bef13,564815b1,41182d5a,12256f37,397642f0,ec5be8ed,b55abe9e,6daabfc5,f2b09217,14c8dc00
+reviewed de/project-files.md #local-checks read=104c63dd7dbb7aa1 lines=a9ac90a8,66dfe617,8d78da3b,88819c8f,bcb14100,a05bef13,564815b1,41182d5a,12256f37,397642f0,ec5be8ed,b55abe9e,6daabfc5,f2b09217,14c8dc00
+reviewed es/project-files.md #local-checks read=104c63dd7dbb7aa1 lines=a9ac90a8,66dfe617,8d78da3b,88819c8f,bcb14100,a05bef13,564815b1,41182d5a,12256f37,397642f0,ec5be8ed,b55abe9e,6daabfc5,f2b09217,14c8dc00
+reviewed fr/project-files.md #local-checks read=104c63dd7dbb7aa1 lines=a9ac90a8,66dfe617,8d78da3b,88819c8f,bcb14100,a05bef13,564815b1,41182d5a,12256f37,397642f0,ec5be8ed,b55abe9e,6daabfc5,f2b09217,14c8dc00
+reviewed ja/project-files.md #local-checks read=104c63dd7dbb7aa1 lines=a9ac90a8,66dfe617,8d78da3b,88819c8f,bcb14100,a05bef13,564815b1,41182d5a,12256f37,397642f0,ec5be8ed,b55abe9e,6daabfc5,f2b09217,14c8dc00
+reviewed ko/project-files.md #local-checks read=104c63dd7dbb7aa1 lines=a9ac90a8,66dfe617,8d78da3b,88819c8f,bcb14100,a05bef13,564815b1,41182d5a,12256f37,397642f0,ec5be8ed,b55abe9e,6daabfc5,f2b09217,14c8dc00
+reviewed pt-br/project-files.md #local-checks read=104c63dd7dbb7aa1 lines=a9ac90a8,66dfe617,8d78da3b,88819c8f,bcb14100,a05bef13,564815b1,41182d5a,12256f37,397642f0,ec5be8ed,b55abe9e,6daabfc5,f2b09217,14c8dc00
+reviewed ru/project-files.md #local-checks read=104c63dd7dbb7aa1 lines=a9ac90a8,66dfe617,8d78da3b,88819c8f,bcb14100,a05bef13,564815b1,41182d5a,12256f37,397642f0,ec5be8ed,b55abe9e,6daabfc5,f2b09217,14c8dc00
+reviewed vi/project-files.md #local-checks read=104c63dd7dbb7aa1 lines=a9ac90a8,66dfe617,8d78da3b,88819c8f,bcb14100,a05bef13,564815b1,41182d5a,12256f37,397642f0,ec5be8ed,b55abe9e,6daabfc5,f2b09217,14c8dc00
+reviewed zh-hans/project-files.md #local-checks read=104c63dd7dbb7aa1 lines=a9ac90a8,66dfe617,8d78da3b,88819c8f,bcb14100,a05bef13,564815b1,41182d5a,12256f37,397642f0,ec5be8ed,b55abe9e,6daabfc5,f2b09217,14c8dc00
+reviewed zh-hant/project-files.md #local-checks read=104c63dd7dbb7aa1 lines=a9ac90a8,66dfe617,8d78da3b,88819c8f,bcb14100,a05bef13,564815b1,41182d5a,12256f37,397642f0,ec5be8ed,b55abe9e,6daabfc5,f2b09217,14c8dc00

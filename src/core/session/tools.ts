@@ -654,6 +654,8 @@ export type CrewmateToolDelegate = {
     signal?: AbortSignal,
   ) => Promise<string>;
   onCheckChange?: (input?: CheckChangeInput, signal?: AbortSignal) => Promise<string>;
+  /** run_local_checks: the project's applied list, run by the app at the working copy's committed head. */
+  onRunLocalChecks?: (signal?: AbortSignal) => Promise<string>;
   /** Read-only evidence through the project's forge and the app's sign-in. */
   onReadWorkflow?: (input: ReadWorkflowInput, signal?: AbortSignal) => Promise<string>;
   onDownloadArtifact?: (input: DownloadArtifactInput, signal?: AbortSignal) => Promise<string>;

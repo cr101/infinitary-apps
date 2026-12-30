@@ -38,6 +38,21 @@ export function FileSettingLine({ repo, setting }: { repo: RepoView; setting: st
   );
 }
 
+/** A file's local checks, in the order they run, each command as written. */
+export function LocalChecksList({ commands }: { commands: readonly string[] }) {
+  return (
+    <ol data-local-checks="" style={{ margin: 0, paddingInlineStart: "1.5em" }}>
+      {commands.map((command, index) => (
+        // A list may name one command twice; its place in the order is what tells them apart.
+        // biome-ignore lint/suspicious/noArrayIndexKey: the order is the identity
+        <li key={index} className="inf-mono" style={{ overflowWrap: "anywhere" }}>
+          {command}
+        </li>
+      ))}
+    </ol>
+  );
+}
+
 /** A value a file setting shows in place of its control. */
 export function FileSettingValue({ children }: { children: React.ReactNode }) {
   return (
@@ -54,6 +69,7 @@ function settingName(key: ProjectFileSettingKey): string {
   if (key === "scope") return m.settingsProjectsScope();
   if (key === "rigor") return PROJECT_POLICY_WORDS.rigorTitle;
   if (key === "workingBranch") return m.settingsProjectsWorkingBranch();
+  if (key === "localChecks") return m.settingsProjectsLocalChecks();
   return PROJECT_POLICY_WORDS.checksTitle;
 }
 
@@ -81,7 +97,10 @@ function Shown({
   saved: NonNullable<RepoView["fileSettings"]>["saved"];
 }) {
   const value = settings[setting];
+  if (Array.isArray(value)) return <LocalChecksList commands={value} />;
   if (value !== undefined) return <>{valueWords(setting, value)}</>;
+  // The app keeps no local checks of its own: a file that sets none runs none.
+  if (setting === "localChecks") return <>{m.projectFilesLocalChecksNone()}</>;
   return (
     <>
       {valueWords(setting, saved[setting] ?? null)}

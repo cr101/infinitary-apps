@@ -40,6 +40,11 @@ const SAVED_COMMAND_LINE = `eval "unset ${SAVED_COMMAND_ENV}; $${SAVED_COMMAND_E
  * whole tree through taskkill, since killing cmd.exe alone leaves the program
  * it started running - and the run ends then, even while a program that left
  * the group still holds the output open. It never rejects.
+ *
+ * A project's local check (`localCheckRuns.ts`) runs in a working copy
+ * (`cwd`), keeps what it writes to standard error beside its output
+ * (`errors`), and may print far more than anyone reads, so with `tail` it
+ * keeps only the last `outputLimit` bytes instead of being stopped there.
  */
 export function runBoundedCommand(
   command: string,
@@ -48,6 +53,9 @@ export function runBoundedCommand(
     outputLimit: number;
     signal?: AbortSignal;
     env?: NodeJS.ProcessEnv;
+    cwd?: string;
+    errors?: boolean;
+    tail?: boolean;
   },
 ): Promise<BoundedOutcome> {
   return new Promise((settle) => {
@@ -69,12 +77,12 @@ export function runBoundedCommand(
       const env = limits.env ?? hostEnv();
       child = spawn(windows ? command : SAVED_COMMAND_LINE, [], {
         shell: true,
-        cwd: limits.env ? undefined : homedir(),
+        cwd: limits.cwd ?? (limits.env ? undefined : homedir()),
         env: windows ? env : { ...env, [SAVED_COMMAND_ENV]: command },
         detached: !windows,
         // A program run every few minutes must not flash a console window.
         windowsHide: true,
-        stdio: ["ignore", "pipe", "ignore"],
+        stdio: ["ignore", "pipe", limits.errors ? "pipe" : "ignore"],
       });
     } catch {
       done({ kind: "failed" });
@@ -86,18 +94,29 @@ export function runBoundedCommand(
       chunks.length = 0;
       killTree({ child, windows }, "SIGKILL");
       child.stdout?.destroy();
+      child.stderr?.destroy();
       done(outcome);
     };
     aborted = () => stop({ kind: "aborted" });
     timer = setTimeout(() => stop({ kind: "timeout" }), limits.timeLimitMs);
     limits.signal?.addEventListener("abort", aborted, { once: true });
     if (limits.signal?.aborted) aborted();
-    child.stdout?.on("data", (chunk: Buffer) => {
+    const take = (chunk: Buffer) => {
       if (settled) return;
       bytes += chunk.length;
-      if (bytes > limits.outputLimit) stop({ kind: "too-much" });
-      else chunks.push(chunk);
-    });
+      chunks.push(chunk);
+      if (bytes <= limits.outputLimit) return;
+      if (!limits.tail) {
+        stop({ kind: "too-much" });
+        return;
+      }
+      const kept = Buffer.concat(chunks).subarray(bytes - limits.outputLimit);
+      chunks.length = 0;
+      chunks.push(kept);
+      bytes = kept.length;
+    };
+    child.stdout?.on("data", take);
+    child.stderr?.on("data", take);
     child.once("error", () => done({ kind: "failed" }));
     child.once("close", (code) => {
       const output = Buffer.concat(chunks).toString("utf8");
