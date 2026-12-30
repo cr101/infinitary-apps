@@ -23,10 +23,10 @@ a pasted text or a file that rode the message.
 
 ## Where the words come from
 
-- **A task's Crewmate tab.**
+- **A task's Crewmate tab, and a reply under its crewmate's card.**
   A line that names skills carries each skill's text in the turn that serves the line, whether the lane serves it or a native steer takes it into a running turn.
   A conversation that replaces the open one is served them again on its restart row,
-  read from the task's Crewmate tab lines on its record:
+  read from the task's Crewmate tab lines and card replies on its record:
   each served name once,
   with the arguments of its latest naming,
   under words saying the captain named them earlier and not to redo what the record shows done.
@@ -41,8 +41,6 @@ a pasted text or a file that rode the message.
   and its brief says they were named for the whole plan and that it follows only those its own goal calls for.
   Those skills ride the task's brief, which a restarted conversation reads again, and a retry of the task on a stronger model keeps them.
   A review started from the task's merge card reads the task's intent without them, since nobody named them for the review.
-
-Card replies are not a place a name is read.
 
 ## What a crewmate receives
 
@@ -62,8 +60,8 @@ Plugin skills are not matched by name.
 Each served skill arrives whole in a `<named_skill>` tag naming its folder, front matter included.
 Its `SKILL.md` is read off the main thread before the turn is composed:
 a brief's when the brief is written,
-a Crewmate tab line's when the line is sent,
-and every skill the task's Crewmate tab lines named, those still waiting on its lane included, when its conversation opens (`servedSkills.ts`).
+a Crewmate tab line's or card reply's when it is sent,
+and every skill those lines named, those still waiting on its lane included, when its conversation opens (`servedSkills.ts`).
 `$ARGUMENTS` becomes the words after `/name` as typed,
 code included;
 `$ARGUMENTS[N]` and `$N` become the Nth of those words counting from 0,
@@ -86,7 +84,7 @@ Antigravity lists the skills it is served in its instructions, and leaves out ev
 
 `namedSkills.test.ts` holds how names are read and what a crewmate receives;
 `typedSkills.test.ts` holds which names a started task keeps;
-`namedSkills.crew.test.ts` drives a Crewmate tab line,
+`namedSkills.crew.test.ts` drives a Crewmate tab line, a card reply,
 a task's first prompt and a restarted conversation through the crew harness;
 `antigravitySession.integration.test.ts` holds the Antigravity list;
 and the journey `tests/e2e/named-skills.spec.ts` reads the stand-in model's requests on a Pi crewmate.

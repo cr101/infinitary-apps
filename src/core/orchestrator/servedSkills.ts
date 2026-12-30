@@ -15,15 +15,15 @@ import { mapGuidance, type WakeBody, type WakeFacts } from "./wakes";
 /**
  * Where the skills the captain named reach a crewmate (issue 1387): those a
  * task's ask kept ride its brief, which a restarted conversation reads again;
- * a Crewmate tab line's ride that line; and a restarted conversation is
- * served again the ones the task's Crewmate tab lines named, which its brief
+ * a Crewmate tab line's or a card reply's ride that line; and a restarted
+ * conversation is served again the ones those lines named, which its brief
  * does not hold. A turn is composed on the main thread without reading a
  * file, so each tab-named skill's SKILL.md is read beforehand into the task's
  * `NamedSkillReads`: when its conversation opens and when a line naming it is
  * sent.
  */
 
-type TabLine = Extract<WakeFacts, { kind: "crewmate-tab-line" }>;
+type TabLine = Extract<WakeFacts, { kind: "crewmate-tab-line" | "thread-reply" }>;
 
 /** Each tab-named skill as last read for the open session, by name, without arguments. */
 export type NamedSkillReads = ReadonlyMap<string, ResolvedSkill>;
@@ -55,11 +55,11 @@ export function tabLineSkills(facts: {
   return facts.through ? [] : skillNamesIn(facts.captainText ?? facts.words);
 }
 
-/** The Crewmate tab line a lane row carries, beneath its pictures, files or guidance mark. */
+/** The Crewmate tab line or card reply a lane row carries, beneath its pictures, files or guidance mark. */
 export function tabLineOf(facts: WakeFacts): TabLine | undefined {
   let line: TabLine | undefined;
   mapGuidance(facts, (inner) => {
-    if (inner.kind === "crewmate-tab-line") line = inner;
+    if (inner.kind === "crewmate-tab-line" || inner.kind === "thread-reply") line = inner;
     return inner;
   });
   return line;
@@ -72,7 +72,10 @@ export function tabLineThrough(body: WakeBody): { through?: string } {
     : {};
 }
 
-type TabLineWords = Pick<TabLine, "words" | "captainText" | "through">;
+type TabLineWords = Pick<
+  Extract<WakeFacts, { kind: "crewmate-tab-line" }>,
+  "words" | "captainText" | "through"
+>;
 
 /** A Crewmate tab line the captain sends now, marked when their own command sent it. */
 export function tabLineNow(words: string, captainText: string): TabLineWords {
@@ -192,7 +195,7 @@ function tabNamedSkills(
   });
 }
 
-/** Whether a lane row may carry named skills: a restart, or a Crewmate tab line however wrapped. */
+/** Whether a lane row may carry named skills: a restart, or a Crewmate tab line or card reply however wrapped. */
 export function mayNameSkills(facts: WakeFacts | undefined): boolean {
   return (
     facts !== undefined && (facts.kind === "conversation-restart" || tabLineOf(facts) !== undefined)
@@ -219,7 +222,7 @@ export function rowsWithNamedSkills<Row extends Pick<InboxRow, "facts">>(
     }
     if (!tabLineOf(facts)) return row;
     const mapped = mapGuidance(facts, (inner) => {
-      if (inner.kind !== "crewmate-tab-line") return inner;
+      if (inner.kind !== "crewmate-tab-line" && inner.kind !== "thread-reply") return inner;
       const skills = servedText(tabLineSkills(inner), reads);
       return skills ? { ...inner, skills } : inner;
     });

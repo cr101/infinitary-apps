@@ -1507,13 +1507,14 @@ export class TaskService {
   }
 
   /**
-   * The words the captain typed on each of the task's Crewmate tab lines, in
-   * the order sent: their original input where the record keeps it, else
-   * the span of the steer's text that holds them.
+   * The words the captain typed on each of the task's Crewmate tab lines and
+   * card replies, in the order sent: their original input where the record
+   * keeps it, else the span of the steer's text that holds them.
    */
   crewmateTabWords(id: string): string[] {
     return this.writer.events.listOfKinds(id, ["steered"]).flatMap((event) => {
-      if (event.actor !== "captain" || event.data?.via !== CREWMATE_TAB_VIA) return [];
+      const via = event.data?.via;
+      if (event.actor !== "captain" || (via !== CREWMATE_TAB_VIA && via !== "thread")) return [];
       // A line the captain's own command sent names no skill (issue 1387).
       if (event.data?.through === THROUGH_THE_COMMAND) return [];
       const words = this.writer.events.captainText(id, event.id) ?? spanWords(event);

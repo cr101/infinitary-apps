@@ -214,7 +214,7 @@ const ANSWER_SKILLS_LEAD =
 
 // i18n-exempt: served to the crewmate's model, never shown
 const EARLIER_SKILLS_LEAD =
-  "The captain named these skills in the Crewmate tab earlier in this task, so the app serves each one here again whole, with the arguments they gave it last. Do not redo what your task's record shows done; follow a skill again only where their words still ask for it. Do not call a Skill tool for them, since their text is below.";
+  "The captain named these skills in the Crewmate tab or a card reply earlier in this task, so the app serves each one here again whole, with the arguments they gave it last. Do not redo what your task's record shows done; follow a skill again only where their words still ask for it. Do not call a Skill tool for them, since their text is below.";
 
 /** Words split as a shell does for `$ARGUMENTS[N]` and `$N`: on spaces, keeping a quoted span whole. */
 function argumentWords(args: string): string[] {

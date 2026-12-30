@@ -310,6 +310,10 @@ export type CaptainFacts =
        * the record cite as theirs, so a file's content is never quoted as something they typed.
        */
       files?: string;
+      /** The captain's own command sent the reply, so its words name no skill (issue 1387). */
+      through?: Through;
+      /** The text of the skills the reply names, as a Crewmate tab line's `skills`. */
+      skills?: string;
       /**
        * The files `files` still waits for while they cross into the task's hand-over folder, and
        * the block that names them, kept until `files` carries them, so a launch after a quit
@@ -1176,6 +1180,7 @@ export const CAPTAIN_WORDS: KindWords<CaptainFacts> = {
       ...pointedAtLines(facts.notes ?? []),
       ...(facts.files ? [facts.files] : []),
       ...(facts.answers?.length ? [REPLY_SETTINGS_HEAD, ...cardAnswerLines(facts.answers)] : []),
+      ...(facts.skills ? [facts.skills] : []),
     ].join("\n"),
   "browser-returned": (facts) => renderBrowserReturned(facts),
   "page-unanswered": (facts) => pageUnansweredWords(facts),
