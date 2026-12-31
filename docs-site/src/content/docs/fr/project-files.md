@@ -79,7 +79,7 @@ Dans un projet de plusieurs dépôts, le fichier de chaque dépôt ne définit q
   Rien n’attend le résultat.
 - La liste contient au plus 20 commandes d’au plus 1 000 caractères chacune, et apparaît sur la page du projet dans **Réglages → Projets** tant que le fichier la définit.
 
-Les vérifications locales ne s’exécutent que pour les tâches dont la copie de travail se trouve sur l’ordinateur de votre second, et pas pour celles dont les commandes s’exécutent dans un conteneur ou une machine virtuelle (**S’exécute dans**).
+Les vérifications locales ne s’exécutent que pour les tâches dont la copie de travail se trouve sur l’ordinateur de votre second, et pas pour celles dont les commandes s’exécutent dans un conteneur ou une machine virtuelle (**S’exécute dans**) ou dans une sandbox cloud (**S’exécute sur**).
 
 ## Automatisations {#automations}
 

@@ -133,7 +133,7 @@ const SAID = {
   noTask: "This task is not on the record; nothing ran.",
   noList: `This project's applied ${PROJECT_SETTINGS_PATH} lists no localChecks, so there is nothing to run. A list on your branch applies only after the captain merges or applies it.`,
   elsewhere:
-    "This task's working copy is on another computer, or its commands run in a container or virtual machine, where local checks do not run yet; nothing ran.",
+    "This task's working copy is on another computer, or its commands run in a container or virtual machine or in a cloud sandbox, where local checks do not run yet; nothing ran.",
   unreadable: "The task's working copy could not be read with git; nothing ran.",
   dirty: `The working copy holds changes that are not committed. A local check's result is recorded against a commit, so commit or remove them first, then call ${appTool("run_local_checks")} again; nothing ran.`,
   allPassed: (total: number, short: string) =>

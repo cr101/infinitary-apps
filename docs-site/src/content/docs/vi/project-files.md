@@ -79,7 +79,7 @@ Trong một dự án gồm nhiều kho lưu trữ, tệp của mỗi kho lưu tr
   Không có gì chờ kết quả.
 - Danh sách có tối đa 20 lệnh, mỗi lệnh tối đa 1.000 ký tự, và hiển thị trên trang của dự án trong **Cài đặt → Dự án** khi tệp đặt nó.
 
-Kiểm tra cục bộ chỉ chạy cho những tác vụ có bản sao làm việc nằm trên máy tính của thuyền phó của bạn, và không chạy cho những tác vụ chạy lệnh trong container hoặc máy ảo (**Chạy trong**).
+Kiểm tra cục bộ chỉ chạy cho những tác vụ có bản sao làm việc nằm trên máy tính của thuyền phó của bạn, và không chạy cho những tác vụ chạy lệnh trong container hoặc máy ảo (**Chạy trong**) hoặc trong sandbox đám mây (**Chạy trên**).
 
 ## Tự động hóa {#automations}
 
