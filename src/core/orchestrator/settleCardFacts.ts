@@ -673,7 +673,7 @@ export class SettleFacts {
       repo?.fileSettings?.settings.localChecks,
       factsDelivery,
       target?.headSha ?? factsDelivery?.headSha,
-      localChecksRunHere(record, repo),
+      localChecksRunHere(record, this.options),
     );
     if (local) state("localChecks", local.dot, local.label, local.value, local.rest);
     const batch = factsDelivery ? batchCheck(factsDelivery) : undefined;

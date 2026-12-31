@@ -1031,7 +1031,7 @@ export class CrewToolHooks {
             // crewmate's fixed words grow.
             ...(runLocalChecks &&
             machine === LOCAL_MACHINE_ID &&
-            localChecksServed(record, this.core.options.repos)
+            localChecksServed(record, this.core.options)
               ? {
                   onRunLocalChecks: (signal?: AbortSignal) =>
                     this.core.crewmateCards.afterRedraw(task.id, () =>

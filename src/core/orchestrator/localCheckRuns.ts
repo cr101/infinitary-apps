@@ -11,6 +11,7 @@ import { type BoundedOutcome, runBoundedCommand } from "../jobs/boundedCommand";
 import type { TaskRecord } from "../storage/taskRecords";
 import type { ChangeEvidenceUpdate } from "../tasks/taskDeliveries";
 import { runsInAsSaved } from "../tasks/taskRunsIn";
+import { placeOf } from "../tasks/taskRunsOn";
 import { checkoutOf } from "../workspace/git";
 
 /**
@@ -80,23 +81,31 @@ export function localChecksOf(
 
 /**
  * Whether the app runs this task's local checks: its working copy is the
- * home's own and its commands run in no container or virtual machine. Where
- * they run elsewhere, a listed command from the task's branch would run on
- * the home outside the isolation the person chose, so neither the tool, its
- * brief line nor the merge card's state is served there.
+ * home's own and its commands run in no container, virtual machine or cloud
+ * sandbox, as its place (`placeOf`) says. Where they run elsewhere, a listed
+ * command from the task's branch would run on the home outside the isolation
+ * the person chose, so neither the tool, its brief line nor the merge card's
+ * state is served there.
  */
-export function localChecksRunHere(record: TaskRecord, repo: RepoView | undefined): boolean {
-  return !record.deviceId && runsInAsSaved(record, repo) === null;
+export function localChecksRunHere(
+  record: TaskRecord,
+  reads: Pick<LocalCheckDeps, "repos"> & { tasks: Pick<LocalCheckDeps["tasks"], "get"> },
+): boolean {
+  const repo = record.repoId ? reads.repos.get(record.repoId) : undefined;
+  const place = placeOf(record, {
+    task: (id) => reads.tasks.get(id),
+    repo: (id) => reads.repos.get(id),
+  });
+  return !record.deviceId && runsInAsSaved(record, repo, place) === null;
 }
 
 /** The local checks the app runs for this task, or undefined where it runs none. */
 export function localChecksServed(
   record: TaskRecord | undefined,
-  repos: LocalCheckDeps["repos"],
+  reads: Parameters<typeof localChecksRunHere>[1],
 ): readonly string[] | undefined {
   if (!record) return undefined;
-  const repo = record.repoId ? repos.get(record.repoId) : undefined;
-  return localChecksRunHere(record, repo) ? localChecksOf(record, repos) : undefined;
+  return localChecksRunHere(record, reads) ? localChecksOf(record, reads.repos) : undefined;
 }
 
 function seconds(ms: number): string {
@@ -158,8 +167,7 @@ export async function runLocalChecks(
   if (!record) return SAID.noTask;
   const commands = localChecksOf(record, deps.repos);
   if (!commands) return SAID.noList;
-  if (!localChecksRunHere(record, record.repoId ? deps.repos.get(record.repoId) : undefined))
-    return SAID.elsewhere;
+  if (!localChecksRunHere(record, deps)) return SAID.elsewhere;
   const before = await checkoutOf(record.worktreeDir);
   if (!before) return SAID.unreadable;
   if (before.dirty) return SAID.dirty;

@@ -96,7 +96,7 @@ a branch's own copy of the file is never read for them.
 A crewmate runs them with `infinitary-change-axi local-checks` (`run_local_checks`),
 from its working copy on the computer that holds the project;
 a task whose working copy is on another computer,
-or whose commands run in a container or virtual machine,
+or whose commands run in a container, virtual machine or cloud sandbox,
 has no local checks yet (`localChecksRunHere`):
 there a listed command would run outside the isolation the person chose,
 so neither the tool, its brief line nor the merge card's state is served.
