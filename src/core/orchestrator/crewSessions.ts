@@ -30,6 +30,7 @@ import { NeedsNewConversation, NothingOpenedThere } from "../placed/crewMachines
 import { parseAccountKey } from "../placed/placedAccounts";
 import { PERSISTENT_REASONING, sameModel } from "../placed/placedSpecs";
 import { runbooksUnder, sessionPolicy } from "../policy/sessionPolicy";
+import { holdsRadarGuide } from "../prompts/crewGuides";
 import { crewRunbookText, crewServing } from "../runbooks/runbooks";
 import { compactionNow, SESSION_COMPACTION, summaryCompaction } from "../session/compaction";
 import {
@@ -82,6 +83,7 @@ import { premiumWaitAt } from "./premiumHold";
 import { keptOn, reopenedOn } from "./reopenedOn";
 import { noteOpenedAt, openOnLane } from "./repairConversations";
 import { foldStandingWords, restartStanding, rowsWithStanding } from "./restartStanding";
+import { restartTold } from "./restartTold";
 import { restBuilder } from "./restingBuilder";
 import { mayNameSkills, readNamedSkills, rowsWithNamedSkills, tabNames } from "./servedSkills";
 import { noteSkippedProjectFiles } from "./skippedProjectFiles";
@@ -95,6 +97,8 @@ const STORY_SECTIONS = contractChange("story-sections");
 
 /** The one form of a story, which a computer before it refuses (`story-base-measured.md`). */
 const ONE_STORY_FORM = contractChange("story-base-measured");
+/** A computer that answers a builder's guides and leaves the app's source facts out when asked. */
+const BUILDER_TEXT = contractChange("builder-text");
 
 /** A Codex crewmate's `web_search`, added by the Pi factory of the computer it runs on (`codex-web-search.md`). */
 const CODEX_WEB_SEARCH = contractChange("codex-web-search");
@@ -232,13 +236,26 @@ export class CrewSessions {
     const lists = (change: ContractChangeName) =>
       crewmate.machineId === LOCAL_MACHINE_ID ||
       this.core.options.machines?.listsChange?.(crewmate.machineId, change) === true;
+    const record = this.core.options.tasks.get(task.id);
+    const policies = crewmateProcedureFor(this.core.options.tasks.policiesOf(record));
+    const builder =
+      crewmate.guides !== undefined &&
+      lists(BUILDER_TEXT) &&
+      this.core.briefs.isBuilder(task.id, policies);
+    task.builderText = builder ? { radar: false } : undefined;
     const briefed = {
       ...crewmate,
+      ...(builder
+        ? {
+            guides: "builder" as const,
+            ...(this.core.briefs.ownProject(task.id) ? {} : { withoutSource: true as const }),
+          }
+        : {}),
       ...(this.core.options.source ? { source: await this.core.options.source() } : {}),
       procedure: {
-        ...crewmateProcedureFor(
-          this.core.options.tasks.policiesOf(this.core.options.tasks.get(task.id)),
-        ),
+        ...policies,
+        ...(builder ? { builder: true as const } : {}),
+        ...(record?.shape?.program_part ? { programPart: true as const } : {}),
         ...(lists(ONE_STORY_FORM) ? {} : { olderStory: true as const }),
       },
       // Every crewmate is told the captain's computers and which one it runs on (INF-992).
@@ -269,9 +286,9 @@ export class CrewSessions {
         crewServing(policy, this.core.options.computerPolicyOf?.(task.id)),
       );
       servedRunbooks = runbooksUnder(served.served, policy);
-      Object.assign(briefed, {
-        runbookText: crewRunbookText(served),
-      });
+      const runbookText = crewRunbookText(served);
+      Object.assign(briefed, { runbookText });
+      if (task.builderText) task.builderText = { radar: holdsRadarGuide(runbookText) };
       runbookSkills = served.skills;
       // The host's wakes follow what this conversation was told (docs/forge.md,
       // "Comments on a pull request"); a task never told of one keeps no fact.
@@ -338,7 +355,7 @@ export class CrewSessions {
     // yet; one sent during a read is read on the next pass.
     const unread = () =>
       tabNames(
-        this.core.options.tasks.crewmateTabWords(task.id),
+        this.core.options.tasks.turns.crewmateTabWords(task.id),
         this.core.options.inbox.allFor(task.id),
       ).filter((skill) => !task.namedSkills?.has(skill.name));
     for (let named = unread(); named.length > 0; named = unread()) {
@@ -747,7 +764,8 @@ export class CrewSessions {
 
   /**
    * `rows` as the turn composed now serves them: each restart's row with the
-   * task's list and policies read at this moment (`restartStanding`), so the
+   * task's list and policies (`restartStanding`), its goal and what it was
+   * told since its brief (`restartTold`) read at this moment, so the
    * conversation that replaced the earlier one reads them after its brief,
    * and the skills the captain named as the open session read them
    * (`servedSkills.ts`). The copies are never written back.
@@ -756,15 +774,23 @@ export class CrewSessions {
     taskId: string,
     rows: readonly Row[],
   ): Row[] {
-    const restarts = rows.some((row) => row.facts?.kind === "conversation-restart");
     if (!rows.some((row) => mayNameSkills(row.facts))) return [...rows];
-    const tasks = this.core.options.tasks;
-    const standing = restarts
-      ? rowsWithStanding(rows, restartStanding(tasks, tasks.get(taskId)))
-      : [...rows];
+    const { tasks, inbox } = this.core.options;
+    let standing = [...rows];
+    if (rows.some((row) => row.facts?.kind === "conversation-restart")) {
+      const record = tasks.get(taskId);
+      // No conversation has read these: a waiting one arrives by itself, and the
+      // first mate was woken to send one set aside again.
+      const unread = [...inbox.allFor(taskId), ...inbox.inFlight(taskId)];
+      standing = rowsWithStanding(
+        rows,
+        restartStanding(tasks, record),
+        restartTold(tasks, record, new Set(unread.map((row) => row.id))),
+      );
+    }
     return rowsWithNamedSkills(
       standing,
-      () => tasks.crewmateTabWords(taskId),
+      () => tasks.turns.crewmateTabWords(taskId),
       this.core.tasks.get(taskId)?.namedSkills,
     );
   }

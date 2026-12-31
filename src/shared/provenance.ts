@@ -265,7 +265,7 @@ export const steerEventDataSchema = z.object({
   handoff: reviewHandoffDataSchema.optional(),
   /**
    * The captain's own command or a call's voice sent it (`askedFromTheCommand.ts`); a Crewmate
-   * tab line the command sent names no skill on a restart (`TaskService.crewmateTabWords`).
+   * tab line the command sent names no skill on a restart (`TaskTurns.crewmateTabWords`).
    */
   through: markedThroughSchema.optional(),
 });

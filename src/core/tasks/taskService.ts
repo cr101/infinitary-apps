@@ -4,7 +4,6 @@ import type { OverridableHold } from "@shared/holds";
 import { type Said, type SaidPart, said, saidLine } from "@shared/i18n/said";
 import type { ReasoningPick } from "@shared/modelSlots";
 import type { PlacementRequirements } from "@shared/placement";
-import { CREWMATE_TAB_VIA } from "@shared/provenance";
 import type { RepoView } from "@shared/repos";
 import type { WorkShape } from "@shared/routingPolicy";
 import type {
@@ -33,7 +32,6 @@ import type { RowScrub } from "../storage/outsideDataScrub";
 import { withPresentationReads } from "../storage/presentationReads";
 import type { HeldRecords } from "../storage/projectedRecords";
 import type { ProjectRecord, ProjectStore } from "../storage/projectStore";
-import { spanWords } from "../storage/sentFiles";
 import { writeStamp } from "../storage/statements";
 import type {
   ConcernedTaskEvent,
@@ -317,7 +315,9 @@ export type TaskServiceOptions = {
       id: string,
     ):
       | (PolicyRepo &
-          Partial<Pick<RepoView, "name" | "origin" | "kind" | "runsIn" | "batchBranch">>)
+          Partial<
+            Pick<RepoView, "name" | "origin" | "kind" | "runsIn" | "batchBranch" | "batchNames">
+          >)
       | undefined;
   };
   now?: () => number;
@@ -653,6 +653,12 @@ export class TaskService {
 
   listLive(): TaskRecord[] {
     return this.writer.store.listByStatus("open", "active");
+  }
+
+  /** The tasks, closed ones included, that ever kept a share for the captain's click. */
+  withShareAsks(): TaskRecord[] {
+    const { store } = this.writer;
+    return store.delivery.shareAskTaskIds().flatMap((id) => store.get(id) ?? []);
   }
 
   /** Unacknowledged external eligibility removals, including tasks that already closed. */
@@ -1273,7 +1279,9 @@ export class TaskService {
   /** A repository by id, as the project settings hold it now. */
   repoOf(
     repoId: string,
-  ): (PolicyRepo & Partial<Pick<RepoView, "name" | "origin" | "batchBranch">>) | undefined {
+  ):
+    | (PolicyRepo & Partial<Pick<RepoView, "name" | "origin" | "batchBranch" | "batchNames">>)
+    | undefined {
     return this.options.repos?.get(repoId);
   }
 
@@ -1517,22 +1525,6 @@ export class TaskService {
   /** A follow-up the crewmate found (`crewFilings.ts`). */
   fileFollowup(input: FileFollowupInput): FileFollowupResult {
     return this.filings.fileFollowup(input);
-  }
-
-  /**
-   * The words the captain typed on each of the task's Crewmate tab lines and
-   * card replies, in the order sent: their original input where the record
-   * keeps it, else the span of the steer's text that holds them.
-   */
-  crewmateTabWords(id: string): string[] {
-    return this.writer.events.listOfKinds(id, ["steered"]).flatMap((event) => {
-      const via = event.data?.via;
-      if (event.actor !== "captain" || (via !== CREWMATE_TAB_VIA && via !== "thread")) return [];
-      // A line the captain's own command or a call's voice sent names no skill (issue 1387).
-      if (event.data?.through) return [];
-      const words = this.writer.events.captainText(id, event.id) ?? spanWords(event);
-      return words ? [words] : [];
-    });
   }
 
   /** The origin a crewmate filed this row from (`crewFilings.ts`). */
