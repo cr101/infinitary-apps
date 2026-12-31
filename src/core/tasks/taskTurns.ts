@@ -19,7 +19,7 @@ import type { ConversationLane } from "../orchestrator/repairLane";
 import { capWithOverflow, MESSAGE_EXCERPT_LIMIT } from "../overflow";
 import { formatServedLocalTime } from "../prompts/timeZone";
 import { conversationOf } from "../session/tokenFile";
-import { withoutOutsideWords } from "../storage/outsideDataScrub";
+import { recordedSteerText } from "../storage/outsideDataScrub";
 import { spanWords } from "../storage/sentFiles";
 import type { TaskEvent, TaskEventActor, TurnEnd } from "../storage/taskEventStore";
 import type { AppUpdateWait, TaskActivity, TaskRecord } from "../storage/taskRecords";
@@ -131,6 +131,11 @@ export type ReportDeclaration = {
    * wait; a task owner is named in `waitsOn`.
    */
   stop?: { why: string; until: string; owner?: CrewStopOwner };
+  /**
+   * What its crewmate says the task's cloud sandbox lacks for its work
+   * (`sandbox_lacks`), which the app acts on at once (`SandboxLacks`).
+   */
+  sandboxLacks?: string;
 };
 
 /**
@@ -730,7 +735,9 @@ export class TaskTurns {
    * takes carries its outage (`retry`): how many tries failed, since when,
    * and whether the lane is now stuck at its provider. The outage's lines
    * fold into one on the feed, by when it began (docs/inbox.md); the
-   * timeline keeps each.
+   * timeline keeps each. A conversation the provider refused to summarize
+   * and a new one replaces has its own feed line (`CrewTurns.endTurn`), so
+   * its row writes none.
    */
   recordTurnFailure(
     id: string,
@@ -755,6 +762,7 @@ export class TaskTurns {
         actor: "host",
         kind: "failed",
         text: englishOf(problem),
+        ...(typed?.summaryRefused && !spentConversation ? { feed: false } : {}),
         data: {
           error,
           fatal: false,
@@ -766,6 +774,7 @@ export class TaskTurns {
           ...(typed?.bypassWithheld ? { bypassWithheld: true } : {}),
           ...(typed?.contextOverflow ? { contextOverflow: true } : {}),
           ...(typed?.windowTooSmall ? { windowTooSmall: true } : {}),
+          ...(typed?.summaryRefused ? { summaryRefused: true } : {}),
           ...(spentConversation ? { conversationSpent: spentConversation } : {}),
           ...(typed?.startShortage ? { startShortage: true } : {}),
           ...(typed?.replyRefused ? { replyRefused: typed.replyRefused } : {}),
@@ -964,7 +973,8 @@ export class TaskTurns {
    * from outside it carries - a hold's event, fenced - stay only in the
    * steer the crewmate's conversation holds, which the outside-data pass
    * visits; the timeline keeps a note in their place (docs/automation.md,
-   * "A rule that ends a hold"). Returns the
+   * "A rule that ends a hold"), but an unsafe data reader's words between
+   * their marks (`recordedSteerText`). Returns the
    * event id, which the issuing decision lists in its `controls`.
    */
   recordSteer(
@@ -975,7 +985,7 @@ export class TaskTurns {
     const run = this.writer.write((): number | undefined => {
       if (!this.writer.store.get(id)) return undefined;
       this.writer.patch(id, { updatedAt: at });
-      const redact = (part: string) => redactObserveText(withoutOutsideWords(part, at));
+      const redact = (part: string) => redactObserveText(recordedSteerText(part, at));
       // Each side of the left-out files block is redacted alone, so where it stood holds in the
       // text kept, which the transcript matches against the prompt around it.
       const head =
@@ -1003,7 +1013,7 @@ export class TaskTurns {
               files: input.files,
               // Scrubbed and redacted as the steer's text is, so it keeps nothing that text drops.
               typed: redactObserveText(
-                withoutOutsideWords(
+                recordedSteerText(
                   input.words ? input.text.slice(input.words.from, input.words.to).trim() : "",
                   at,
                 ),

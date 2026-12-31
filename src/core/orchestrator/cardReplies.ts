@@ -28,6 +28,7 @@ import { chromeValue, type NotePress, placedNotes } from "./cardSubmissionValue"
 import type { CrewCore } from "./crewCore";
 import { pictureSetRefusal, filesRefusal as taskFilesRefusal } from "./messageHandover";
 import type { ProjectFilter } from "./projectFilter";
+import { readerWroteCard } from "./readerData";
 import { readTabLineSkills } from "./servedSkills";
 import { askedUnderCardLine } from "./threadWords";
 import type { TypedWake } from "./wakes";
@@ -226,6 +227,7 @@ export class CardReplies {
           ...(through ? { through } : {}),
           answers,
           notes,
+          ...(readerWroteCard(this.core.options.tasks, card) ? { readerCard: true as const } : {}),
           ...this.around.captainFrom(),
           ...(this.around.browserHeldFor(card) ? { browserHeld: true as const } : {}),
           ...(card.author === "host" ? { appCard: true as const } : {}),
