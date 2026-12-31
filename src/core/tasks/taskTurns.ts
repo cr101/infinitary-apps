@@ -4,7 +4,12 @@ import type { CrewStopOwner } from "@shared/crewStopOwners";
 import { reportSummary } from "@shared/feed";
 import { englishOf, type Said, type SaidPart, said, saidLine, saidPart } from "@shared/i18n/said";
 import type { KeptValidationInput } from "@shared/liveValidation";
-import { providerOutageFold, type TypedFailure, typedFailureOf } from "@shared/plainProblem";
+import {
+  folderMissingSaid,
+  providerOutageFold,
+  type TypedFailure,
+  typedFailureOf,
+} from "@shared/plainProblem";
 import {
   CREWMATE_TAB_VIA,
   type DecisionRecord,
@@ -753,7 +758,9 @@ export class TaskTurns {
     spentConversation?: string,
   ): void {
     const at = this.writer.now();
-    const problem = said("recordHitProblem", { error });
+    const problem = said("recordHitProblem", {
+      error: typed?.folderMissing ? folderMissingSaid(typed.folderMissing) : error,
+    });
     const run = this.writer.write(() => {
       this.writer.patch(id, { updatedAt: at });
       this.writer.addEvent({
@@ -777,6 +784,7 @@ export class TaskTurns {
           ...(typed?.summaryRefused ? { summaryRefused: true } : {}),
           ...(spentConversation ? { conversationSpent: spentConversation } : {}),
           ...(typed?.startShortage ? { startShortage: true } : {}),
+          ...(typed?.folderMissing ? { folderMissing: typed.folderMissing } : {}),
           ...(typed?.replyRefused ? { replyRefused: typed.replyRefused } : {}),
           ...(serverReason ? { serverReason } : {}),
           ...(retry ? { retry, feedOnce: providerOutageFold(retry.since) } : {}),
