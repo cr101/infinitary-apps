@@ -175,6 +175,7 @@
     "many": "las {count} superadas",
     "other": "las {count} superadas"
   },
+  "settleLocalChecksRunning": "en ejecución en {head}",
   "settleLocalChecksStepAt": "Paso {step} de {total}, ejecutado por la app en {head}",
   "settleMerging": "Fusionando",
   "settleMergingAfterTurn": "Fusionando cuando su tripulante termine lo que está haciendo",

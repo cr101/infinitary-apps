@@ -184,6 +184,7 @@
     "many": "wszystkie {count} zaliczone",
     "other": "wszystkie {count} zaliczone"
   },
+  "settleLocalChecksRunning": "trwają na {head}",
   "settleLocalChecksStepAt": "Krok {step} z {total}, uruchomiony przez aplikację na {head}",
   "settleMerging": "Scalanie",
   "settleMergingAfterTurn": "Scalenie nastąpi, gdy członek załogi skończy to, co teraz robi",

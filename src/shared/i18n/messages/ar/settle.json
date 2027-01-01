@@ -202,6 +202,7 @@
     "many": "نجحت الفحوص الـ{count} كلها",
     "other": "نجحت الفحوص الـ{count} كلها"
   },
+  "settleLocalChecksRunning": "قيد التشغيل على {head}",
   "settleLocalChecksStepAt": "الخطوة {step} من {total}، شغّلها التطبيق على {head}",
   "settleMerging": "جارٍ الدمج",
   "settleMergingAfterTurn": "سيتم الدمج بعد أن ينهي فرد الطاقم ما يفعله",

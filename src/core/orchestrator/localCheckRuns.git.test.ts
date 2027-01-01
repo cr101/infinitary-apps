@@ -181,10 +181,12 @@ describe("local checks", () => {
   it("answers at once, refuses a second run meanwhile and tells the result at the end", async () => {
     const gate = join(scratchDir("infinitary-local-checks-gate-"), "open").replaceAll("\\", "/");
     const wait = `node -e "const f = require('fs'); const t = setInterval(() => { if (f.existsSync('${gate}')) { clearInterval(t); console.log('gate opened'); } }, 50)"`;
-    const { deps, record, written } = world([wait]);
+    const { deps, record, written, head } = world([wait]);
     const first = start(deps);
     expect(await first.answer).toContain("Started your 1 local checks");
     expect(written).toEqual([]);
+    // The merge card's strip reads the commit a run is at while it goes.
+    expect(deps.running.runningAt("t1")).toBe(head());
     expect(await start(deps).answer).toContain("already running");
     // A run recorded while this one goes on stays beside it.
     const earlier: LocalCheckRun = { commit: "e".repeat(40), at: 1, total: 1, steps: [] };
@@ -197,6 +199,7 @@ describe("local checks", () => {
     expect(written[0]).toHaveLength(2);
     expect(written[0]?.[0]).toEqual(earlier);
     expect(first.told).toHaveLength(1);
+    expect(deps.running.runningAt("t1")).toBeUndefined();
   });
 
   // The same review: the crewmate hears the result as it hears a background job's end.

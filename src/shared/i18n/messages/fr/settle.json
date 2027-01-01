@@ -175,6 +175,7 @@
     "many": "les {count} réussies",
     "other": "les {count} réussies"
   },
+  "settleLocalChecksRunning": "en cours pour {head}",
   "settleLocalChecksStepAt": "Étape {step} sur {total}, exécutée par l’app à {head}",
   "settleMerging": "Fusion en cours",
   "settleMergingAfterTurn": "Fusion dès que son équipier aura fini ce qu’il fait",

@@ -36,23 +36,47 @@ const ANSWER_TAIL_CHARS = 4_000;
  * the app.
  */
 export class LocalChecksRunning {
-  private readonly runs = new Map<string, { controller: AbortController; at: number }>();
+  private readonly runs = new Map<
+    string,
+    { controller: AbortController; at: number; commit?: string }
+  >();
   private quitting = false;
+
+  /** `changed` hears a task's run start at a commit or end, which the merge card's strip reads. */
+  constructor(private readonly changed: (taskId: string) => void = () => {}) {}
 
   /**
    * A signal the task's stop or the quit ends, for the run started `at`, or
    * undefined while the task's run goes on or after the quit.
    */
-  begin(taskId: string, at: number): { signal: AbortSignal; done: () => void } | undefined {
+  begin(
+    taskId: string,
+    at: number,
+  ): { signal: AbortSignal; at: (commit: string) => void; done: () => void } | undefined {
     if (this.quitting || this.runs.has(taskId)) return undefined;
-    const run = { controller: new AbortController(), at };
+    const run: { controller: AbortController; at: number; commit?: string } = {
+      controller: new AbortController(),
+      at,
+    };
     this.runs.set(taskId, run);
     return {
       signal: run.controller.signal,
+      at: (commit) => {
+        run.commit = commit;
+        this.changed(taskId);
+      },
       done: () => {
-        if (this.runs.get(taskId) === run) this.runs.delete(taskId);
+        if (this.runs.get(taskId) !== run) return;
+        this.runs.delete(taskId);
+        // After the quit nothing draws again.
+        if (run.commit && !this.quitting) this.changed(taskId);
       },
     };
+  }
+
+  /** The commit the task's run is at, once its working copy was read. */
+  runningAt(taskId: string): string | undefined {
+    return this.runs.get(taskId)?.commit;
   }
 
   has(taskId: string): boolean {
@@ -237,6 +261,7 @@ export async function startLocalChecks(
     tracked.done();
     return before?.dirty ? SAID.dirty : SAID.unreadable;
   }
+  tracked.at(before.head);
   void runList(deps, taskId, dir, commands, before.head, at, tracked.signal)
     .then((ran) => {
       tracked.done();

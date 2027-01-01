@@ -157,6 +157,7 @@
     "plural": "count",
     "other": "全部 {count} 項通過"
   },
+  "settleLocalChecksRunning": "正在 {head} 上執行",
   "settleLocalChecksStepAt": "第 {step} 步（共 {total} 步），由應用程式在 {head} 執行",
   "settleMerging": "正在合併",
   "settleMergingAfterTurn": "等負責的船員做完手邊的事，就會合併",

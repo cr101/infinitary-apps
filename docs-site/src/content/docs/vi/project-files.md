@@ -79,6 +79,7 @@ Trong một dự án gồm nhiều kho lưu trữ, tệp của mỗi kho lưu tr
 - Một lệnh kết thúc khi chính nó thoát: những gì nó để lại đang chạy, chẳng hạn một máy chủ được khởi động bằng `&`, sẽ bị dừng lúc đó.
 - Dừng tác vụ hoặc thoát Infinitary sẽ dừng lượt chạy và mọi thứ nó đã khởi động, và lượt chạy bị dừng không được ghi lại.
 - Thẻ gộp hiển thị lần chạy mới nhất ở phiên bản mà nó đưa ra: mọi lệnh đều đạt, lệnh nào thất bại, hoặc không lệnh nào chạy ở phiên bản đó.
+  Trong khi một lần chạy ở phiên bản đó đang diễn ra, thẻ cho biết điều đó thay vào.
   Không có gì chờ kết quả.
 - Danh sách có tối đa 20 lệnh, mỗi lệnh tối đa 1.000 ký tự, và hiển thị trên trang của dự án trong **Cài đặt → Dự án** khi tệp đặt nó.
 

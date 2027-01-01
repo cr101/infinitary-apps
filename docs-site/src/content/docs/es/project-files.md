@@ -79,6 +79,7 @@ En un proyecto de varios repositorios, el archivo de cada repositorio fija solo 
 - Un comando termina cuando sale: lo que dejó en marcha, como un servidor iniciado con `&`, se detiene en ese momento.
 - Detener la tarea o salir de Infinitary detiene la ejecución y todo lo que inició, y una ejecución detenida no se registra.
 - La tarjeta de fusión muestra la ejecución más reciente en la versión que ofrece: que todos los comandos pasaron, cuál falló o que ninguno se ejecutó en esa versión.
+  Mientras haya una ejecución en curso en esa versión, muestra eso en su lugar.
   Nada espera al resultado.
 - La lista tiene como mucho 20 comandos de como mucho 1.000 caracteres cada uno, y aparece en la página del proyecto en **Configuración → Proyectos** mientras el archivo la fije.
 

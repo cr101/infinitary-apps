@@ -42,6 +42,7 @@ function localChecks(
   listed: string[] | undefined,
   delivery: RepoDelivery = "direct-pr",
   where: { deviceId?: string; runsIn?: string } = {},
+  running?: string,
 ): string | undefined {
   const tasks = new TaskService({ db: openInMemoryDatabase(), strict: true, now: () => now });
   seedTask(tasks, {
@@ -75,6 +76,7 @@ function localChecks(
     {
       tasks,
       repos: { get: (id: string) => (id === "r1" ? repo : undefined) },
+      localCheckRunning: () => running,
     } as unknown as CrewSupervisorOptions,
     { now: () => now, taskDelivery: () => delivery, reviewOpen: () => false },
   );
@@ -99,6 +101,22 @@ describe("a merge card's local checks", () => {
   it("names the command that failed and its step", () => {
     expect(localChecks([run(OFFERED, 1)], LIST, "local-only")).toBe(
       "Local checks pnpm test failed Step 2 of 2, run by the app at c0ffee1",
+    );
+  });
+
+  // The captain's choice on the review of the change that runs checks in the
+  // background: the card says a run is going at the version it offers, not
+  // that none ran, since the crewmate may show the card mid-run.
+  it("says a run is going at the offered version while it runs, whatever ran before", () => {
+    expect(localChecks([run(OFFERED, 1)], LIST, "direct-pr", {}, OFFERED)).toBe(
+      "Local checks running at c0ffee1",
+    );
+    expect(localChecks(undefined, LIST, "local-only", {}, OFFERED)).toBe(
+      "Local checks running at c0ffee1",
+    );
+    // A run at another version leaves the offered version's own reading.
+    expect(localChecks([run(OFFERED)], LIST, "direct-pr", {}, EARLIER)).toBe(
+      "Local checks all 2 passed Run by the app at c0ffee1",
     );
   });
 

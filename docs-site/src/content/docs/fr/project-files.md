@@ -79,6 +79,7 @@ Dans un projet de plusieurs dépôts, le fichier de chaque dépôt ne définit q
 - Une commande se termine quand elle se ferme : ce qu’elle a laissé tourner, comme un serveur lancé avec `&`, est arrêté à ce moment-là.
 - Arrêter la tâche ou quitter Infinitary arrête l’exécution et tout ce qu’elle a lancé, et une exécution arrêtée n’est pas enregistrée.
 - La carte de fusion montre la dernière exécution à la version qu’elle propose : que chaque commande a réussi, laquelle a échoué, ou qu’aucune n’a été exécutée à cette version.
+  Tant qu’une exécution à cette version est en cours, elle l’indique à la place.
   Rien n’attend le résultat.
 - La liste contient au plus 20 commandes d’au plus 1 000 caractères chacune, et apparaît sur la page du projet dans **Réglages → Projets** tant que le fichier la définit.
 

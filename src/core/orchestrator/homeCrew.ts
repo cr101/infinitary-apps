@@ -351,7 +351,10 @@ export function startHomeCrew({
     there: (deviceId) => homeDevices.signIns.lastSaid(deviceId)?.accounts,
   });
   const purgedFolders = new PurgedFolderHolds(settings);
-  const localChecks = new LocalChecksRunning();
+  // The merge card's strip reads a run while it goes, which changes no record.
+  const localChecks = new LocalChecksRunning((taskId) =>
+    supervisor.cards.refreshSettleFacts([taskId]),
+  );
   const watchRound = new WatchRound(
     {
       runPlace: (taskId) => workflowEvidence.runPlace(taskId),
@@ -677,6 +680,7 @@ export function startHomeCrew({
         if ("stopped" in end && tasks.get(taskId)?.status !== "active") return;
         supervisor.watch.deliverJobResult(taskId, localChecksEndWake(taskId, end));
       }),
+    localCheckRunning: (taskId) => localChecks.runningAt(taskId),
     stopLocalChecks: () =>
       localChecks
         .stopAll(ticker.now())

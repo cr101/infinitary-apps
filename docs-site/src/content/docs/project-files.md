@@ -79,6 +79,7 @@ In a project of several repositories, each repository's file sets only its own s
 - A command ends when it exits: anything it left running, such as a server started with `&`, is stopped then.
 - Stopping the task or quitting Infinitary stops the run and everything it started, and a stopped run isn't recorded.
 - The merge card shows the newest run at the version it offers: that every command passed, which one failed, or that none ran at that version.
+  While a run at that version is going, it says so instead.
   Nothing waits on the result.
 - The list holds at most 20 commands of at most 1,000 characters each, and shows on the project's page in **Settings → Projects** while the file sets it.
 

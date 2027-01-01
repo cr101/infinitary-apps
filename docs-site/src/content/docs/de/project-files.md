@@ -79,6 +79,7 @@ In einem Projekt mit mehreren Repositorys legt die Datei jedes Repositorys nur d
 - Ein Befehl endet, wenn er sich beendet: Was er weiterlaufen ließ, etwa ein mit `&` gestarteter Server, wird dann gestoppt.
 - Wenn du die Aufgabe stoppst oder Infinitary beendest, stoppt der Lauf mit allem, was er gestartet hat, und ein gestoppter Lauf wird nicht festgehalten.
 - Die Karte zum Zusammenführen zeigt den neuesten Lauf bei der Version, die sie anbietet: dass jeder Befehl bestanden hat, welcher fehlgeschlagen ist oder dass bei dieser Version keiner gelaufen ist.
+  Solange ein Lauf bei dieser Version läuft, zeigt sie stattdessen das.
   Nichts wartet auf das Ergebnis.
 - Die Liste enthält höchstens 20 Befehle mit jeweils höchstens 1.000 Zeichen und steht auf der Seite des Projekts unter **Einstellungen → Projekte**, solange die Datei sie festlegt.
 

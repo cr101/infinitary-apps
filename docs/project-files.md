@@ -135,12 +135,14 @@ No push or merge waits on the result.
 A run declares nothing to the heavy-run line yet (docs/heavy-runs.md),
 so several crewmates running a large list at once are neither queued nor counted.
 
-The merge card names the newest run at the version it offers once it ends,
+The merge card names the newest run at the version it offers,
 in projects that live only on the computer too:
 that all of them passed,
 which command failed and at which step,
 or that none ran at this version,
-each with the commit the app ran them at.
+each with the commit the app ran them at;
+while a run at that version goes on, it says so instead (`LocalChecksRunning.runningAt`),
+since the crewmate may show the card mid-run.
 
 ## What stays in the app
 

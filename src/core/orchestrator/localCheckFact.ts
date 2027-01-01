@@ -13,18 +13,27 @@ const LABEL = said("settleLocalChecksLabel");
  * records none. Undefined when no version is on offer, or when the task ran
  * none and either the project lists none or the tool was never offered
  * (`runnable` false: `localChecksRunHere`), since "not run" would then
- * blame the crewmate for a tool it never had.
+ * blame the crewmate for a tool it never had. `running` is the commit the
+ * home's run of the task is at, which the card names while that run is at
+ * the offered version, since its last result would no longer be the news.
  */
 export function localChecksFact(
   listed: readonly string[] | undefined,
   delivery: Pick<TaskDelivery, "localChecks"> | null | undefined,
   offered: string | undefined,
   runnable: boolean,
+  running?: string,
 ): { dot: FactDotState; label: Said; value: string; rest?: SaidSentence } | undefined {
   if (!offered) return undefined;
+  const head = offered.slice(0, 7);
+  if (running === offered)
+    return {
+      dot: "running",
+      label: LABEL,
+      value: saidMark(said("settleLocalChecksRunning", { head })),
+    };
   if (!delivery?.localChecks?.length && !(runnable && listed?.length)) return undefined;
   const reading = localCheckReading(delivery?.localChecks, offered);
-  const head = offered.slice(0, 7);
   if (reading.kind === "passed")
     return {
       dot: "ok",

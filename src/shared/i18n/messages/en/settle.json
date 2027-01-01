@@ -166,6 +166,7 @@
     "one": "{count} passed",
     "other": "all {count} passed"
   },
+  "settleLocalChecksRunning": "running at {head}",
   "settleLocalChecksStepAt": "Step {step} of {total}, run by the app at {head}",
   "settleMerging": "Merging",
   "settleMergingAfterTurn": "Merging once its crewmate finishes what it is doing",

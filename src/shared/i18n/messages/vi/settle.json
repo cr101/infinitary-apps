@@ -157,6 +157,7 @@
     "plural": "count",
     "other": "cả {count} đều đạt"
   },
+  "settleLocalChecksRunning": "đang chạy ở {head}",
   "settleLocalChecksStepAt": "Bước {step}/{total}, ứng dụng đã chạy tại {head}",
   "settleMerging": "Đang gộp",
   "settleMergingAfterTurn": "Sẽ gộp ngay khi thủy thủ hoàn tất việc đang làm",

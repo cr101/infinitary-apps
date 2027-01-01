@@ -157,6 +157,7 @@
     "plural": "count",
     "other": "{count}개 모두 통과"
   },
+  "settleLocalChecksRunning": "{head}에서 실행 중",
   "settleLocalChecksStepAt": "{total}단계 중 {step}단계, {head}에서 앱이 실행함",
   "settleMerging": "병합 중",
   "settleMergingAfterTurn": "선원이 하던 일을 마치면 병합해요",

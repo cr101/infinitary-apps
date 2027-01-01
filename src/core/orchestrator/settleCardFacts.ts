@@ -674,6 +674,7 @@ export class SettleFacts {
       factsDelivery,
       target?.headSha ?? factsDelivery?.headSha,
       localChecksRunHere(record, this.options),
+      this.options.localCheckRunning?.(record.id),
     );
     if (local) state("localChecks", local.dot, local.label, local.value, local.rest);
     const batch = factsDelivery ? batchCheck(factsDelivery) : undefined;

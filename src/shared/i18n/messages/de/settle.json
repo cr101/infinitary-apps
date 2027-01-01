@@ -166,6 +166,7 @@
     "one": "{count} bestanden",
     "other": "alle {count} bestanden"
   },
+  "settleLocalChecksRunning": "laufen bei {head}",
   "settleLocalChecksStepAt": "Schritt {step} von {total}, von der App ausgeführt bei {head}",
   "settleMerging": "Wird zusammengeführt",
   "settleMergingAfterTurn": "Wird zusammengeführt, sobald sein Crewmitglied mit seiner aktuellen Arbeit fertig ist",

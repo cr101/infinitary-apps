@@ -184,6 +184,7 @@
     "many": "пройдены все {count}",
     "other": "пройдены все {count}"
   },
+  "settleLocalChecksRunning": "выполняются на {head}",
   "settleLocalChecksStepAt": "Шаг {step} из {total}, запущен приложением на {head}",
   "settleMerging": "Идёт слияние",
   "settleMergingAfterTurn": "Слияние выполнится, когда член экипажа закончит текущую работу",

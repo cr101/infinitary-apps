@@ -79,6 +79,7 @@ Num projeto de vários repositórios, o arquivo de cada repositório define só 
 - Um comando termina quando sai: o que ele deixou rodando, como um servidor iniciado com `&`, é parado nesse momento.
 - Parar a tarefa ou sair do Infinitary para a execução e tudo o que ela iniciou, e uma execução parada não é registrada.
 - O cartão de mesclagem mostra a execução mais recente na versão que oferece: que todos os comandos passaram, qual falhou ou que nenhum rodou nessa versão.
+  Enquanto uma execução nessa versão estiver em andamento, ele mostra isso no lugar.
   Nada espera pelo resultado.
 - A lista tem no máximo 20 comandos de no máximo 1.000 caracteres cada, e aparece na página do projeto em **Ajustes → Projetos** enquanto o arquivo a definir.
 

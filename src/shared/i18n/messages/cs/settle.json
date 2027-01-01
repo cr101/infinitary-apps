@@ -184,6 +184,7 @@
     "many": "všech {count} prošlo",
     "other": "všech {count} prošlo"
   },
+  "settleLocalChecksRunning": "běží na {head}",
   "settleLocalChecksStepAt": "Krok {step} z {total}, spuštěno aplikací na {head}",
   "settleMerging": "Slučuje se",
   "settleMergingAfterTurn": "Sloučí se, až jeho člen posádky dokončí, co právě dělá",
