@@ -116,11 +116,12 @@ A command ends when its own shell exits (`endOnExit`):
 what it left running, such as a server started with `&` that still holds its output open, is stopped then,
 and the output written so far is kept.
 A run that its task's stop or the quit ended records nothing, since no command failed;
-a task that goes on, such as one whose account was disconnected, hears that it was stopped.
+a task that goes on, such as one whose account was disconnected, hears that it was stopped,
+and a run the quit cut is kept on its task's lane and told at the next start as a job the quit stopped.
 The run stops at the first command that does not pass,
 since a fix changes the commit every later command would run at.
 A command that exits 0 but leaves the working copy changed or moved off the commit,
-such as a formatter or a commit made while it ran,
+such as a formatter, or an edit or commit made while it ran,
 fails as having changed files:
 its pass would name files the commit does not hold.
 Each command's exit status,

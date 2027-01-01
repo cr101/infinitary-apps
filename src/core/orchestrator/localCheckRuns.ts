@@ -36,18 +36,21 @@ const ANSWER_TAIL_CHARS = 4_000;
  * the app.
  */
 export class LocalChecksRunning {
-  private readonly runs = new Map<string, AbortController>();
+  private readonly runs = new Map<string, { controller: AbortController; at: number }>();
   private quitting = false;
 
-  /** A signal the task's stop or the quit ends, or undefined while the task's run goes on or after the quit. */
-  begin(taskId: string): { signal: AbortSignal; done: () => void } | undefined {
+  /**
+   * A signal the task's stop or the quit ends, for the run started `at`, or
+   * undefined while the task's run goes on or after the quit.
+   */
+  begin(taskId: string, at: number): { signal: AbortSignal; done: () => void } | undefined {
     if (this.quitting || this.runs.has(taskId)) return undefined;
-    const controller = new AbortController();
-    this.runs.set(taskId, controller);
+    const run = { controller: new AbortController(), at };
+    this.runs.set(taskId, run);
     return {
-      signal: controller.signal,
+      signal: run.controller.signal,
       done: () => {
-        if (this.runs.get(taskId) === controller) this.runs.delete(taskId);
+        if (this.runs.get(taskId) === run) this.runs.delete(taskId);
       },
     };
   }
@@ -57,13 +60,20 @@ export class LocalChecksRunning {
   }
 
   stop(taskId: string): void {
-    this.runs.get(taskId)?.abort();
+    this.runs.get(taskId)?.controller.abort();
   }
 
-  /** The quit: every run stops, and none starts or tells its end after it. */
-  stopAll(): void {
+  /**
+   * The quit: every run stops, and none starts or tells its end after it.
+   * Answers each stopped run's end, for its task's lane to keep across the
+   * restart (`localChecksEndWake`).
+   */
+  stopAll(now: number): { taskId: string; end: LocalChecksEnd }[] {
     this.quitting = true;
-    for (const controller of this.runs.values()) controller.abort();
+    return [...this.runs].map(([taskId, { controller, at }]) => {
+      controller.abort();
+      return { taskId, end: { at, ms: now - at, quit: true } };
+    });
   }
 
   get quit(): boolean {
@@ -83,30 +93,33 @@ export type LocalCheckDeps = {
 
 /**
  * How a started run ended, told once: `answer` is what the crewmate reads,
- * recorded for the merge card. A `stopped` run, by its task's stop, records
- * nothing; the quit tells nothing.
+ * recorded for the merge card. A run its task's stop (`stopped`) or the
+ * app's quit (`quit`) ended records nothing.
  */
 export type LocalChecksEnd = { at: number; ms: number } & (
   | { passed: boolean; answer: string }
   | { stopped: true }
+  | { quit: true }
 );
 
 /**
  * A run's end as the crewmate hears a background job's: kept once by the
  * run's start, with the answer its call would have given as the job's
- * output, exit 0 when every command passed.
+ * output, exit 0 when every command passed; a run the quit cut is told at
+ * the next start as a job the quit stopped.
  */
 export function localChecksEndWake(taskId: string, end: LocalChecksEnd) {
-  const stopped = "stopped" in end;
+  const passed = "passed" in end ? end.passed : undefined;
   return crewmateJobEndWake({
     jobId: `local-checks-${end.at}`,
     ownerId: taskId,
     command: appTool("run_local_checks"),
-    exitCode: stopped ? null : end.passed ? 0 : 1,
+    exitCode: passed === undefined ? null : passed ? 0 : 1,
     durationMs: end.ms,
-    tail: stopped ? "" : end.answer,
+    tail: "answer" in end ? end.answer : "",
     startedAt: end.at,
-    ...(stopped ? { outcome: "stopped" as const } : {}),
+    ...("stopped" in end ? { outcome: "stopped" as const } : {}),
+    ...("quit" in end ? { interrupted: "quit" as const } : {}),
   });
 }
 
@@ -180,7 +193,7 @@ const SAID = {
   unreadable: "The task's working copy could not be read with git; nothing ran.",
   dirty: `The working copy holds changes that are not committed. A local check's result is recorded against a commit, so commit or remove them first, then call ${appTool("run_local_checks")} again; nothing ran.`,
   started: (total: number, short: string) =>
-    `Started your ${total} local checks at ${short}. Their result comes to you as a background job's end when the run ends, and the merge card shows it then. Meanwhile your other commands work, opening your change and showing its merge card included; commit nothing new in this working copy until the result comes, since the run reads it.`,
+    `Started your ${total} local checks at ${short}. Their result comes to you as a background job's end when the run ends, and the merge card shows it then. Meanwhile your other commands work, opening your change and showing its merge card included. Change nothing in this working copy until the result comes - no edits, new files, commits or checkouts - since the run reads it and a change fails the check that sees it.`,
   allPassed: (total: number, short: string) =>
     `All ${total} local checks passed at ${short}, recorded for the merge card:`,
   failed: (step: number, total: number, short: string) =>
@@ -214,8 +227,9 @@ export async function startLocalChecks(
   const commands = localChecksOf(record, deps.repos);
   if (!commands) return SAID.noList;
   if (!localChecksRunHere(record, deps)) return SAID.elsewhere;
+  const at = deps.now();
   // Taken before the working copy is read, so two calls never both start.
-  const tracked = deps.running.begin(taskId);
+  const tracked = deps.running.begin(taskId, at);
   if (!tracked) return SAID.running;
   const dir = record.worktreeDir;
   const before = await checkoutOf(dir).catch(() => undefined);
@@ -223,7 +237,6 @@ export async function startLocalChecks(
     tracked.done();
     return before?.dirty ? SAID.dirty : SAID.unreadable;
   }
-  const at = deps.now();
   void runList(deps, taskId, dir, commands, before.head, at, tracked.signal)
     .then((ran) => {
       tracked.done();

@@ -228,16 +228,19 @@ describe("local checks", () => {
   });
 
   // The maintainer's review of issue 1822's first part: the quit stops a
-  // running check, whose process group would outlive the app, and tells
-  // and records nothing.
-  it("stops every running check at the quit, telling and recording nothing", async () => {
+  // running check, whose process group would outlive the app, records
+  // nothing, and keeps its end for the next start instead of telling it now.
+  it("stops every running check at the quit, recording nothing and keeping its end for the next start", async () => {
     const hold = spawner("infinitary-local-checks-quit-", "ignore", "setInterval(() => {}, 1000);");
     const { deps, written } = world([hold.command]);
     const { answer, told } = start(deps);
     expect(await answer).toContain("Started your 1 local checks");
     await vi.waitFor(() => expect(existsSync(hold.marker)).toBe(true), { timeout: 10_000 });
     const started = Number(readFileSync(hold.marker, "utf8"));
-    deps.running.stopAll();
+    // The quit answers the run's end for its task's lane, which tells it at the next start.
+    expect(deps.running.stopAll(99_000)).toEqual([
+      { taskId: "t1", end: expect.objectContaining({ quit: true }) },
+    ]);
     // The run lets its place go just before it would tell its end.
     await vi.waitFor(() => expect(deps.running.has("t1")).toBe(false), { timeout: 10_000 });
     expect(told).toEqual([]);
@@ -272,7 +275,7 @@ describe("local checks", () => {
     expect(run.steps.map(({ outcome, exitCode }) => [outcome, exitCode])).toEqual([["passed", 0]]);
     const left = Number(readFileSync(leave.marker, "utf8"));
     await vi.waitFor(() => expect(alive(left)).toBe(false), { timeout: 10_000 });
-  }, 30_000);
+  });
 
   // The captain's choice on the review of issue 1822's first part: skip
   // container and virtual machine tasks for now, since a listed command would

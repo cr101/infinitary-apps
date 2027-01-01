@@ -677,7 +677,10 @@ export function startHomeCrew({
         if ("stopped" in end && tasks.get(taskId)?.status !== "active") return;
         supervisor.watch.deliverJobResult(taskId, localChecksEndWake(taskId, end));
       }),
-    stopLocalChecks: () => localChecks.stopAll(),
+    stopLocalChecks: () =>
+      localChecks
+        .stopAll(ticker.now())
+        .map(({ taskId, end }) => ({ taskId, wake: localChecksEndWake(taskId, end) })),
     readWorkflow: (taskId, input) => workflowEvidence.read(taskId, input),
     downloadArtifact: (taskId, input) =>
       callsByTask(taskId, () => workflowEvidence.download(taskId, input)),

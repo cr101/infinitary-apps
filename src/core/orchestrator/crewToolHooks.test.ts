@@ -30,7 +30,8 @@ import { seedTask } from "../tasks/seedTask";
 import { seedProject } from "../workspace/seedProject";
 import type { CrewSupervisorOptions } from "./crewSupervisorOptions";
 import { QUEUED_GUIDANCE_LINE } from "./crewTurns";
-import { LocalChecksRunning } from "./localCheckRuns";
+import { LocalChecksRunning, localChecksEndWake } from "./localCheckRuns";
+import { renderWake } from "./wakes";
 
 fakeCrewTimersEachTest();
 
@@ -259,14 +260,25 @@ describe("the sign-in where a project lives", () => {
 
   // The maintainer's review of issue 1822's first part: a running check's
   // process group is not the job runner's, so the quit must stop it too, or
-  // on macOS and Linux it outlives the app.
-  it("stops every running local check at the quit", async () => {
+  // on macOS and Linux it outlives the app. Its crewmate, told the result
+  // comes as a background job's end, hears at the next start that the quit
+  // stopped it.
+  it("stops every running local check at the quit and keeps its end for the next start", async () => {
     const running = new LocalChecksRunning();
-    const { supervisor } = setup(fakeCrewmate(), { stopLocalChecks: () => running.stopAll() });
-    const run = running.begin("t1");
+    const { supervisor, inbox } = setup(fakeCrewmate(), {
+      stopLocalChecks: () =>
+        running
+          .stopAll(9_000)
+          .map(({ taskId, end }) => ({ taskId, wake: localChecksEndWake(taskId, end) })),
+    });
+    const run = running.begin("t1", 5_000);
     await supervisor.disposeAll();
     expect(run?.signal.aborted).toBe(true);
-    expect(running.begin("t2")).toBeUndefined();
+    expect(running.begin("t2", 9_000)).toBeUndefined();
+    const [row] = inbox.pending("t1");
+    expect(row && renderWake(row)).toContain(
+      'did not finish: "infinitary-change-axi local-checks" was stopped after 4s, when Infinitary stopped',
+    );
   });
 });
 
