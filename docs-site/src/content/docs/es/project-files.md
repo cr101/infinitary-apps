@@ -72,9 +72,12 @@ En un proyecto de varios repositorios, el archivo de cada repositorio fija solo 
 ```
 
 - Infinitary los ejecuta en la copia de trabajo de la tarea, en la confirmación que ofrece el tripulante, y se niega mientras la copia de trabajo tenga cambios sin confirmar.
+- El resto del trabajo del tripulante sigue mientras se ejecutan, y el resultado le llega cuando termina la ejecución.
 - Se detiene en el primer comando que falla y le da al tripulante la última salida de ese comando.
   Nada se vuelve a ejecutar por sí solo: el tripulante corrige la causa, confirma y vuelve a ejecutar la lista desde el primer comando.
 - Un comando que termina bien pero cambia archivos, como un formateador, cuenta como fallido, ya que su resultado describiría archivos que la confirmación no contiene.
+- Un comando termina cuando sale: lo que dejó en marcha, como un servidor iniciado con `&`, se detiene en ese momento.
+- Detener la tarea o salir de Infinitary detiene la ejecución y todo lo que inició, y una ejecución detenida no se registra.
 - La tarjeta de fusión muestra la ejecución más reciente en la versión que ofrece: que todos los comandos pasaron, cuál falló o que ninguno se ejecutó en esa versión.
   Nada espera al resultado.
 - La lista tiene como mucho 20 comandos de como mucho 1.000 caracteres cada uno, y aparece en la página del proyecto en **Configuración → Proyectos** mientras el archivo la fije.

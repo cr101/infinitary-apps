@@ -72,9 +72,12 @@ In einem Projekt mit mehreren Repositorys legt die Datei jedes Repositorys nur d
 ```
 
 - Infinitary führt sie in der Arbeitskopie der Aufgabe aus, bei dem Commit, den das Crewmitglied anbietet, und lehnt ab, solange die Arbeitskopie Änderungen enthält, die nicht committet sind.
+- Die übrige Arbeit des Crewmitglieds geht weiter, während sie laufen, und das Ergebnis erreicht es, wenn der Lauf endet.
 - Es hält beim ersten Befehl an, der fehlschlägt, und gibt dem Crewmitglied die letzte Ausgabe dieses Befehls.
   Nichts läuft von selbst erneut: Das Crewmitglied behebt die Ursache, committet und führt die Liste erneut ab dem ersten Befehl aus.
 - Ein Befehl, der gelingt, aber Dateien ändert, etwa ein Formatierer, gilt als fehlgeschlagen, denn sein Ergebnis würde Dateien beschreiben, die der Commit nicht enthält.
+- Ein Befehl endet, wenn er sich beendet: Was er weiterlaufen ließ, etwa ein mit `&` gestarteter Server, wird dann gestoppt.
+- Wenn du die Aufgabe stoppst oder Infinitary beendest, stoppt der Lauf mit allem, was er gestartet hat, und ein gestoppter Lauf wird nicht festgehalten.
 - Die Karte zum Zusammenführen zeigt den neuesten Lauf bei der Version, die sie anbietet: dass jeder Befehl bestanden hat, welcher fehlgeschlagen ist oder dass bei dieser Version keiner gelaufen ist.
   Nichts wartet auf das Ergebnis.
 - Die Liste enthält höchstens 20 Befehle mit jeweils höchstens 1.000 Zeichen und steht auf der Seite des Projekts unter **Einstellungen → Projekte**, solange die Datei sie festlegt.

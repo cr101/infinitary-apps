@@ -100,29 +100,41 @@ or whose commands run in a container, virtual machine or cloud sandbox,
 has no local checks yet (`localChecksRunHere`):
 there a listed command would run outside the isolation the person chose,
 so neither the tool, its brief line nor the merge card's state is served.
-The app refuses while the working copy holds uncommitted changes, since a result is recorded against a commit and must mean the files that commit holds.
-Otherwise it runs each command in a shell,
+The app refuses while the working copy holds uncommitted changes, since a result is recorded against a commit and must mean the files that commit holds,
+and while the task's previous run is still going, since each run saves onto the task's record.
+Otherwise it starts the run and answers at once,
+so the crewmate's other commands, opening its change and showing its merge card among them, go on while the checks run;
+the result reaches the crewmate as a background job's end does (`localChecksEndWake`).
+The run runs each command in a shell,
 in the working copy,
 in the list's order,
 with the environment every child process gets (`hostEnv()`),
 as one of the task's programs (`runBoundedCommand`'s `owner`:
-under the crew's memory ceiling, with what it leaves running ended as it closes, and stopped with everything it started when the task stops),
-each for at most 30 minutes,
-and stops at the first command that does not pass,
+under the crew's memory ceiling, and stopped with everything it started when the task stops or the app quits),
+each for at most 30 minutes.
+A command ends when its own shell exits (`endOnExit`):
+what it left running, such as a server started with `&` that still holds its output open, is stopped then,
+and the output written so far is kept.
+A run that its task's stop or the quit ended records nothing, since no command failed;
+a task that goes on, such as one whose account was disconnected, hears that it was stopped.
+The run stops at the first command that does not pass,
 since a fix changes the commit every later command would run at.
-A command that exits 0 but leaves the working copy changed or moved off the commit, such as a formatter, fails as having changed files: its pass would name files the commit does not hold.
+A command that exits 0 but leaves the working copy changed or moved off the commit,
+such as a formatter or a commit made while it ran,
+fails as having changed files:
+its pass would name files the commit does not hold.
 Each command's exit status,
 how long it took and the commit are recorded on the task's delivery (`TaskDelivery.localChecks`,
 its last 20 runs,
-written only by `runLocalChecks`,
+written only by `startLocalChecks`,
 `src/core/orchestrator/localCheckRuns.ts`),
-and the crewmate gets the failed command's last lines of output back.
+and the result the crewmate hears quotes the failed command's last lines of output.
 Nothing retries: a crewmate that fixes the cause commits and runs the list again from the first command.
 No push or merge waits on the result.
 A run declares nothing to the heavy-run line yet (docs/heavy-runs.md),
 so several crewmates running a large list at once are neither queued nor counted.
 
-The merge card names the newest run at the version it offers,
+The merge card names the newest run at the version it offers once it ends,
 in projects that live only on the computer too:
 that all of them passed,
 which command failed and at which step,

@@ -72,9 +72,12 @@ Dans un projet de plusieurs dépôts, le fichier de chaque dépôt ne définit q
 ```
 
 - Infinitary les exécute dans la copie de travail de la tâche, au commit que l’équipier propose, et refuse tant que la copie de travail contient des modifications qui ne sont pas enregistrées dans un commit.
+- Le reste du travail de l’équipier continue pendant qu’elles s’exécutent, et le résultat lui parvient à la fin de l’exécution.
 - Il s’arrête à la première commande qui échoue et donne à l’équipier la dernière sortie de cette commande.
   Rien ne se relance tout seul : l’équipier corrige la cause, fait un commit et relance la liste depuis la première commande.
 - Une commande qui réussit mais modifie des fichiers, comme un outil de formatage, compte comme un échec, car son résultat décrirait des fichiers que le commit ne contient pas.
+- Une commande se termine quand elle se ferme : ce qu’elle a laissé tourner, comme un serveur lancé avec `&`, est arrêté à ce moment-là.
+- Arrêter la tâche ou quitter Infinitary arrête l’exécution et tout ce qu’elle a lancé, et une exécution arrêtée n’est pas enregistrée.
 - La carte de fusion montre la dernière exécution à la version qu’elle propose : que chaque commande a réussi, laquelle a échoué, ou qu’aucune n’a été exécutée à cette version.
   Rien n’attend le résultat.
 - La liste contient au plus 20 commandes d’au plus 1 000 caractères chacune, et apparaît sur la page du projet dans **Réglages → Projets** tant que le fichier la définit.
