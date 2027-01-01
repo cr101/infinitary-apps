@@ -30,6 +30,7 @@ import { seedTask } from "../tasks/seedTask";
 import { seedProject } from "../workspace/seedProject";
 import type { CrewSupervisorOptions } from "./crewSupervisorOptions";
 import { QUEUED_GUIDANCE_LINE } from "./crewTurns";
+import { LocalChecksRunning } from "./localCheckRuns";
 
 fakeCrewTimersEachTest();
 
@@ -223,7 +224,7 @@ describe("the sign-in where a project lives", () => {
     "serves run_local_checks and its brief line only where the applied file lists checks ($served)",
     async ({ listed, served }) => {
       const crewmate = fakeCrewmate();
-      const runLocalChecks = vi.fn(async () => "All 2 local checks passed at c0ffee1");
+      const runLocalChecks = vi.fn(async () => "Started your 2 local checks at c0ffee1.");
       // Served beside the change's other delivery tools, which come as a pair.
       const { supervisor, specs, db, repos } = setup(crewmate, {
         openChange: vi.fn(async () => "opened"),
@@ -251,10 +252,22 @@ describe("the sign-in where a project lives", () => {
         expect(run).toBeUndefined();
         return;
       }
-      expect(await run?.()).toBe("All 2 local checks passed at c0ffee1");
-      expect(runLocalChecks).toHaveBeenCalledWith(taskId, undefined);
+      expect(await run?.()).toBe("Started your 2 local checks at c0ffee1.");
+      expect(runLocalChecks).toHaveBeenCalledWith(taskId);
     },
   );
+
+  // The maintainer's review of issue 1822's first part: a running check's
+  // process group is not the job runner's, so the quit must stop it too, or
+  // on macOS and Linux it outlives the app.
+  it("stops every running local check at the quit", async () => {
+    const running = new LocalChecksRunning();
+    const { supervisor } = setup(fakeCrewmate(), { stopLocalChecks: () => running.stopAll() });
+    const run = running.begin("t1");
+    await supervisor.disposeAll();
+    expect(run?.signal.aborted).toBe(true);
+    expect(running.begin("t2")).toBeUndefined();
+  });
 });
 
 /**

@@ -7,7 +7,9 @@ This revision serves that part.
 ## What a crewmate now reads
 
 - A new tool, `run_local_checks` (`infinitary-change-axi local-checks`), served only to a crewmate making a change whose project's applied settings file lists `localChecks`, whose working copy is on the home, and whose commands run in no container, virtual machine or cloud sandbox.
-  Its description says what it runs, that uncommitted changes are refused, that it stops at the first failure and returns its last output, that the app records each result with the commit for the merge card, and that nothing retries.
+  Its description says what it runs, that uncommitted changes are refused, that it answers at once and the result comes as a background job's end while the crewmate's other commands go on, that the run stops at the first failure with its last output, that the app records each result with the commit for the merge card, and that nothing retries.
+  Its answer says the run started, or why nothing started: no list, uncommitted changes, or a run of the task's still going.
+  The run's end is a `job-exit` wake with the same words a job's end has, its output the run's result.
   It takes no parameters.
 - One sentence in the builder's brief, in the same case only: the project lists local checks, so commit and run them before pushing or offering a version; the merge card shows the newest run at the version it offers.
   The verb is `namedInPrompt`, so it has no call template among the command lines; that sentence names its command.

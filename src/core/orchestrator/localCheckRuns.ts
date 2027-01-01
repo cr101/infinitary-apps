@@ -8,6 +8,7 @@ import { PROJECT_SETTINGS_PATH } from "@shared/projectFiles";
 import type { RepoView } from "@shared/repos";
 import { appTool } from "../axi/appToolWords";
 import { type BoundedOutcome, runBoundedCommand } from "../jobs/boundedCommand";
+import { crewmateJobEndWake } from "../jobs/jobManager";
 import type { TaskRecord } from "../storage/taskRecords";
 import type { ChangeEvidenceUpdate } from "../tasks/taskDeliveries";
 import { runsInAsSaved } from "../tasks/taskRunsIn";
@@ -28,33 +29,45 @@ const OUTPUT_TAIL_BYTES = 16_000;
 const ANSWER_TAIL_CHARS = 4_000;
 
 /**
- * The local check runs in flight, by task, so a task's end stops its running
- * check and everything that check started, as it stops the task's jobs.
+ * The local check run in flight for each task: at most one, since each run
+ * saves onto the task's record. A task's end stops its run and everything
+ * that run started, as it stops the task's jobs, and the app's quit stops
+ * every run, since on macOS and Linux a check's process group would outlive
+ * the app.
  */
 export class LocalChecksRunning {
-  private readonly runs = new Map<string, Set<AbortController>>();
+  private readonly runs = new Map<string, AbortController>();
+  private quitting = false;
 
-  /** A signal that ends at `outer` or at the task's stop; `done` lets it go. */
-  track(taskId: string, outer?: AbortSignal): { signal: AbortSignal; done: () => void } {
+  /** A signal the task's stop or the quit ends, or undefined while the task's run goes on or after the quit. */
+  begin(taskId: string): { signal: AbortSignal; done: () => void } | undefined {
+    if (this.quitting || this.runs.has(taskId)) return undefined;
     const controller = new AbortController();
-    const onOuter = () => controller.abort();
-    outer?.addEventListener("abort", onOuter, { once: true });
-    if (outer?.aborted) controller.abort();
-    const set = this.runs.get(taskId) ?? new Set();
-    set.add(controller);
-    this.runs.set(taskId, set);
+    this.runs.set(taskId, controller);
     return {
       signal: controller.signal,
       done: () => {
-        outer?.removeEventListener("abort", onOuter);
-        set.delete(controller);
-        if (!set.size && this.runs.get(taskId) === set) this.runs.delete(taskId);
+        if (this.runs.get(taskId) === controller) this.runs.delete(taskId);
       },
     };
   }
 
+  has(taskId: string): boolean {
+    return this.runs.has(taskId);
+  }
+
   stop(taskId: string): void {
-    for (const controller of this.runs.get(taskId) ?? []) controller.abort();
+    this.runs.get(taskId)?.abort();
+  }
+
+  /** The quit: every run stops, and none starts or tells its end after it. */
+  stopAll(): void {
+    this.quitting = true;
+    for (const controller of this.runs.values()) controller.abort();
+  }
+
+  get quit(): boolean {
+    return this.quitting;
   }
 }
 
@@ -65,8 +78,37 @@ export type LocalCheckDeps = {
   };
   repos: { get(id: string): RepoView | undefined };
   now: () => number;
-  running?: LocalChecksRunning;
+  running: LocalChecksRunning;
 };
+
+/**
+ * How a started run ended, told once: `answer` is what the crewmate reads,
+ * recorded for the merge card. A `stopped` run, by its task's stop, records
+ * nothing; the quit tells nothing.
+ */
+export type LocalChecksEnd = { at: number; ms: number } & (
+  | { passed: boolean; answer: string }
+  | { stopped: true }
+);
+
+/**
+ * A run's end as the crewmate hears a background job's: kept once by the
+ * run's start, with the answer its call would have given as the job's
+ * output, exit 0 when every command passed.
+ */
+export function localChecksEndWake(taskId: string, end: LocalChecksEnd) {
+  const stopped = "stopped" in end;
+  return crewmateJobEndWake({
+    jobId: `local-checks-${end.at}`,
+    ownerId: taskId,
+    command: appTool("run_local_checks"),
+    exitCode: stopped ? null : end.passed ? 0 : 1,
+    durationMs: end.ms,
+    tail: stopped ? "" : end.answer,
+    startedAt: end.at,
+    ...(stopped ? { outcome: "stopped" as const } : {}),
+  });
+}
 
 /** The local checks the task's repository's applied file lists, or undefined for none. */
 export function localChecksOf(
@@ -112,13 +154,13 @@ function seconds(ms: number): string {
   return `${Math.max(0, Math.round(ms / 1000))} s`;
 }
 
-function stepOf(command: string, ran: BoundedOutcome, ms: number): LocalCheckStep {
+/** A command's step, or undefined for one its task's stop or the quit ended. */
+function stepOf(command: string, ran: BoundedOutcome, ms: number): LocalCheckStep | undefined {
   if (ran.kind === "exited")
     return { command, outcome: ran.code === 0 ? "passed" : "failed", exitCode: ran.code, ms };
   if (ran.kind === "timeout") return { command, outcome: "timeout", exitCode: null, ms };
   if (ran.kind === "failed") return { command, outcome: "not-started", exitCode: null, ms };
-  // `aborted`: the crewmate's call ended, and the command was stopped with it.
-  return { command, outcome: "failed", exitCode: null, ms };
+  return undefined;
 }
 
 // i18n-exempt: answers served to the crewmate's model, never shown to a person
@@ -128,14 +170,17 @@ const SAID = {
   notStarted: () => "could not start",
   changedFiles: (step: LocalCheckStep) =>
     `exited 0 after ${seconds(step.ms)} but changed the working copy`,
-  stopped: (step: LocalCheckStep) => `was stopped after ${seconds(step.ms)}`,
-  exited: (step: LocalCheckStep) => `exited with ${step.exitCode} after ${seconds(step.ms)}`,
+  exited: (step: LocalCheckStep) =>
+    `${step.exitCode === null ? "was ended by a signal" : `exited with ${step.exitCode}`} after ${seconds(step.ms)}`,
   noTask: "This task is not on the record; nothing ran.",
   noList: `This project's applied ${PROJECT_SETTINGS_PATH} lists no localChecks, so there is nothing to run. A list on your branch applies only after the captain merges or applies it.`,
   elsewhere:
     "This task's working copy is on another computer, or its commands run in a container or virtual machine or in a cloud sandbox, where local checks do not run yet; nothing ran.",
+  running: `Your local checks are already running; their result comes to you as a background job's end. Nothing new started. Call ${appTool("run_local_checks")} again only after that result, for a new commit.`,
   unreadable: "The task's working copy could not be read with git; nothing ran.",
   dirty: `The working copy holds changes that are not committed. A local check's result is recorded against a commit, so commit or remove them first, then call ${appTool("run_local_checks")} again; nothing ran.`,
+  started: (total: number, short: string) =>
+    `Started your ${total} local checks at ${short}. Their result comes to you as a background job's end when the run ends, and the merge card shows it then. Meanwhile your other commands work, opening your change and showing its merge card included; commit nothing new in this working copy until the result comes, since the run reads it.`,
   allPassed: (total: number, short: string) =>
     `All ${total} local checks passed at ${short}, recorded for the merge card:`,
   failed: (step: number, total: number, short: string) =>
@@ -149,75 +194,107 @@ function stepWords(step: LocalCheckStep): string {
   if (step.outcome === "timeout") return SAID.timeout();
   if (step.outcome === "not-started") return SAID.notStarted();
   if (step.outcome === "changed-files") return SAID.changedFiles(step);
-  return step.exitCode === null ? SAID.stopped(step) : SAID.exited(step);
+  return SAID.exited(step);
 }
 
 /**
- * Runs the applied list in the task's working copy at its committed head,
- * in order, stopping at the first command that fails, and records the run.
- * Refuses, recording nothing, when the project lists none or the working
- * copy holds uncommitted changes. Nothing retries.
+ * Starts the applied list in the task's working copy at its committed head
+ * and answers at once, so the crewmate's other commands go on while it runs;
+ * `tell` hears its end. Refuses, starting and recording nothing, when the
+ * project lists none, a run of the task's is already going or the working
+ * copy holds uncommitted changes.
  */
-export async function runLocalChecks(
+export async function startLocalChecks(
   deps: LocalCheckDeps,
   taskId: string,
-  signal?: AbortSignal,
+  tell: (end: LocalChecksEnd) => void,
 ): Promise<string> {
   const record = deps.tasks.get(taskId);
   if (!record) return SAID.noTask;
   const commands = localChecksOf(record, deps.repos);
   if (!commands) return SAID.noList;
   if (!localChecksRunHere(record, deps)) return SAID.elsewhere;
-  const before = await checkoutOf(record.worktreeDir);
-  if (!before) return SAID.unreadable;
-  if (before.dirty) return SAID.dirty;
-  const run: LocalCheckRun = {
-    commit: before.head,
-    at: deps.now(),
-    total: commands.length,
-    steps: [],
-  };
-  let failedOutput = "";
-  const tracked = deps.running?.track(taskId, signal);
-  const runSignal = tracked?.signal ?? signal;
-  try {
-    for (const command of commands) {
-      const started = deps.now();
-      const ran = await runBoundedCommand(command, {
-        cwd: record.worktreeDir,
-        owner: taskId,
-        errors: true,
-        tail: true,
-        outputLimit: OUTPUT_TAIL_BYTES,
-        timeLimitMs: LOCAL_CHECK_TIME_LIMIT_MS,
-        ...(runSignal ? { signal: runSignal } : {}),
-      });
-      let step = stepOf(command, ran, deps.now() - started);
-      if (step.outcome === "passed") {
-        const after = await checkoutOf(record.worktreeDir);
-        if (!after || after.dirty || after.head !== before.head)
-          step = { ...step, outcome: "changed-files" };
-      }
-      run.steps.push(step);
-      if (step.outcome !== "passed") {
-        failedOutput = ran.kind === "exited" ? ran.output : "";
-        break;
-      }
-    }
-  } finally {
-    tracked?.done();
+  // Taken before the working copy is read, so two calls never both start.
+  const tracked = deps.running.begin(taskId);
+  if (!tracked) return SAID.running;
+  const dir = record.worktreeDir;
+  const before = await checkoutOf(dir).catch(() => undefined);
+  if (!before || before.dirty || tracked.signal.aborted) {
+    tracked.done();
+    return before?.dirty ? SAID.dirty : SAID.unreadable;
   }
-  const kept = [...(record.delivery?.localChecks ?? []), run].slice(-LOCAL_CHECK_RUNS_KEPT);
+  const at = deps.now();
+  void runList(deps, taskId, dir, commands, before.head, at, tracked.signal)
+    .then((ran) => {
+      tracked.done();
+      if (deps.running.quit) return;
+      tell(ran ? { at, ms: deps.now() - at, ...ran } : { at, ms: deps.now() - at, stopped: true });
+    })
+    .catch((caught: unknown) => {
+      tracked.done();
+      console.warn("[local-checks] a run failed:", caught);
+    });
+  return SAID.started(commands.length, before.head.slice(0, 7));
+}
+
+/**
+ * Runs `commands` in order, stopping at the first that fails, and records
+ * the run; nothing retries. Answers undefined, recording nothing, when the
+ * task's stop or the quit ended it.
+ */
+async function runList(
+  deps: LocalCheckDeps,
+  taskId: string,
+  dir: string,
+  commands: readonly string[],
+  head: string,
+  at: number,
+  signal: AbortSignal,
+): Promise<{ passed: boolean; answer: string } | undefined> {
+  const run: LocalCheckRun = { commit: head, at, total: commands.length, steps: [] };
+  let failedOutput = "";
+  for (const command of commands) {
+    const started = deps.now();
+    const ran = await runBoundedCommand(command, {
+      cwd: dir,
+      owner: taskId,
+      errors: true,
+      tail: true,
+      endOnExit: true,
+      outputLimit: OUTPUT_TAIL_BYTES,
+      timeLimitMs: LOCAL_CHECK_TIME_LIMIT_MS,
+      signal,
+    });
+    let step = stepOf(command, ran, deps.now() - started);
+    if (!step || signal.aborted) return undefined;
+    if (step.outcome === "passed") {
+      const after = await checkoutOf(dir);
+      if (!after || after.dirty || after.head !== head)
+        step = { ...step, outcome: "changed-files" };
+    }
+    run.steps.push(step);
+    if (step.outcome !== "passed") {
+      failedOutput = ran.kind === "exited" ? ran.output : "";
+      break;
+    }
+  }
+  // Read again now: the record may have changed in the minutes the run took.
+  const kept = [...(deps.tasks.get(taskId)?.delivery?.localChecks ?? []), run].slice(
+    -LOCAL_CHECK_RUNS_KEPT,
+  );
   deps.tasks.delivery.recordChangeEvidence(taskId, { localChecks: kept });
   const short = run.commit.slice(0, 7);
   const lines = run.steps.map((step, index) => `${index + 1}. ${step.command}: ${stepWords(step)}`);
-  if (runPassed(run)) return [SAID.allPassed(run.total, short), ...lines].join("\n");
-  const failed = run.steps.length;
+  if (runPassed(run))
+    return { passed: true, answer: [SAID.allPassed(run.total, short), ...lines].join("\n") };
   const tail = failedOutput.trimEnd().slice(-ANSWER_TAIL_CHARS);
-  return [
-    SAID.failed(failed, run.total, short),
-    ...lines,
-    ...(tail ? [SAID.lastOutput, "```", tail, "```"] : []),
-    SAID.again,
-  ].join("\n");
+  return {
+    passed: false,
+    answer: [
+      SAID.failed(run.steps.length, run.total, short),
+      ...lines,
+      ...(tail ? [SAID.lastOutput, "```", tail, "```"] : []),
+      SAID.again,
+    ].join("\n"),
+  };
 }

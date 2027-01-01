@@ -1033,10 +1033,7 @@ export class CrewToolHooks {
             machine === LOCAL_MACHINE_ID &&
             localChecksServed(record, this.core.options)
               ? {
-                  onRunLocalChecks: (signal?: AbortSignal) =>
-                    this.core.crewmateCards.afterRedraw(task.id, () =>
-                      runLocalChecks(task.id, signal),
-                    ),
+                  onRunLocalChecks: () => runLocalChecks(task.id),
                 }
               : {}),
           }

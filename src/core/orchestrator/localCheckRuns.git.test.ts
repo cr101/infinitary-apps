@@ -13,7 +13,14 @@ import type { RepoView } from "@shared/repos";
 import { describe, expect, it, vi } from "vitest";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
 import type { TaskRecord } from "../storage/taskRecords";
-import { type LocalCheckDeps, LocalChecksRunning, runLocalChecks } from "./localCheckRuns";
+import {
+  type LocalCheckDeps,
+  type LocalChecksEnd,
+  LocalChecksRunning,
+  localChecksEndWake,
+  startLocalChecks,
+} from "./localCheckRuns";
+import { renderWake } from "./wakes";
 
 function git(dir: string, ...args: string[]): string {
   return execFileSync(
@@ -57,8 +64,47 @@ function world(commands: string[] | undefined, runsIn: string | null = null) {
     },
     repos: { get: (id) => (id === repo.id ? repo : undefined) },
     now: () => clock++,
+    running: new LocalChecksRunning(),
   };
-  return { dir, deps, written, head: () => git(dir, "rev-parse", "HEAD") };
+  return { dir, record, deps, written, head: () => git(dir, "rev-parse", "HEAD") };
+}
+
+/** Starts the task's run: the call's answer, and the end it tells once. */
+function start(deps: LocalCheckDeps) {
+  const told: LocalChecksEnd[] = [];
+  let tell: (end: LocalChecksEnd) => void = () => {};
+  const ended = new Promise<LocalChecksEnd>((resolve) => {
+    tell = (end) => {
+      told.push(end);
+      resolve(end);
+    };
+  });
+  return { answer: startLocalChecks(deps, "t1", tell), ended, told };
+}
+
+/** The answer a run that started tells at its end. */
+async function resultOf(deps: LocalCheckDeps): Promise<string> {
+  const { answer, ended } = start(deps);
+  expect(await answer).toContain("Started your");
+  const end = await ended;
+  return "answer" in end ? end.answer : "stopped";
+}
+
+/** A script that starts a program that never ends, writes its pid to `marker`, then runs `then`. */
+function spawner(folder: string, stdio: "ignore" | "inherit", then: string) {
+  const outside = scratchDir(folder);
+  const marker = join(outside, "started").replaceAll("\\", "/");
+  const script = join(outside, "spawn.js");
+  writeFileSync(
+    script,
+    [
+      "const { spawn } = require('node:child_process');",
+      `const child = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], { stdio: '${stdio}' });`,
+      `require('node:fs').writeFileSync(${JSON.stringify(marker)}, String(child.pid));`,
+      then,
+    ].join("\n"),
+  );
+  return { command: `node "${script.replaceAll("\\", "/")}"`, marker };
 }
 
 /** Whether `pid` is a live process; a zombie waiting for its parent to read it counts as ended. */
@@ -79,7 +125,7 @@ function alive(pid: number): boolean {
 describe("local checks", () => {
   it("runs every command in order at the committed head and records each result", async () => {
     const { deps, written, head } = world([node(0, "lint ok"), node(0, "tests ok")]);
-    const answer = await runLocalChecks(deps, "t1");
+    const answer = await resultOf(deps);
     expect(written).toHaveLength(1);
     const [run] = written[0] as [LocalCheckRun];
     expect(run.commit).toBe(head());
@@ -95,7 +141,7 @@ describe("local checks", () => {
 
   it("stops at the first failure, hands back its output and retries nothing", async () => {
     const { deps, written } = world([node(0), node(3, "lint found 2 problems"), node(0)]);
-    const answer = await runLocalChecks(deps, "t1");
+    const answer = await resultOf(deps);
     const [run] = written[0] as [LocalCheckRun];
     expect(run.total).toBe(3);
     expect(run.steps.map(({ outcome, exitCode }) => [outcome, exitCode])).toEqual([
@@ -105,14 +151,14 @@ describe("local checks", () => {
     expect(answer).toContain("Local check 2 of 3 failed");
     expect(answer).toContain("lint found 2 problems");
     // A second run is the crewmate's call, and both stay on the record.
-    await runLocalChecks(deps, "t1");
+    await resultOf(deps);
     expect(written.at(-1)).toHaveLength(2);
   });
 
   it("refuses a working copy with uncommitted changes, running and recording nothing", async () => {
     const { dir, deps, written } = world([node(0)]);
     writeFileSync(join(dir, "README.md"), "Tide tables, edited\n");
-    const answer = await runLocalChecks(deps, "t1");
+    const answer = await start(deps).answer;
     expect(answer).toContain("not committed");
     expect(written).toEqual([]);
   });
@@ -122,76 +168,124 @@ describe("local checks", () => {
   it("fails a command that exits 0 but leaves the working copy changed", async () => {
     const formatter = `node -e "require('fs').appendFileSync('README.md', 'formatted\\n')"`;
     const { deps, written } = world([formatter, node(0)]);
-    await runLocalChecks(deps, "t1");
+    await resultOf(deps);
     const [run] = written[0] as [LocalCheckRun];
     expect(run.steps.map(({ outcome, exitCode }) => [outcome, exitCode])).toEqual([
       ["changed-files", 0],
     ]);
   });
 
+  // The maintainer's review of issue 1822's first part: a slow check must
+  // not hold the crewmate's other commands, so the call answers at once and
+  // the result comes when the run ends; two runs never both save.
+  it("answers at once, refuses a second run meanwhile and tells the result at the end", async () => {
+    const gate = join(scratchDir("infinitary-local-checks-gate-"), "open").replaceAll("\\", "/");
+    const wait = `node -e "const f = require('fs'); const t = setInterval(() => { if (f.existsSync('${gate}')) { clearInterval(t); console.log('gate opened'); } }, 50)"`;
+    const { deps, record, written } = world([wait]);
+    const first = start(deps);
+    expect(await first.answer).toContain("Started your 1 local checks");
+    expect(written).toEqual([]);
+    expect(await start(deps).answer).toContain("already running");
+    // A run recorded while this one goes on stays beside it.
+    const earlier: LocalCheckRun = { commit: "e".repeat(40), at: 1, total: 1, steps: [] };
+    record.delivery = { mode: "direct-pr", localChecks: [earlier] };
+    writeFileSync(gate, "");
+    const end = await first.ended;
+    expect(end).toMatchObject({ passed: true });
+    expect("answer" in end && end.answer).toContain("All 1 local checks passed");
+    expect(written).toHaveLength(1);
+    expect(written[0]).toHaveLength(2);
+    expect(written[0]?.[0]).toEqual(earlier);
+    expect(first.told).toHaveLength(1);
+  });
+
+  // The same review: the crewmate hears the result as it hears a background job's end.
+  it("tells a run's end as a background job's end, once", async () => {
+    const { deps } = world([node(1, "2 problems")]);
+    const answer = await resultOf(deps);
+    const wake = localChecksEndWake("t1", { at: 5_000, ms: 12_000, passed: false, answer });
+    expect(wake.once).toBe("job-end:local-checks-5000:5000");
+    const said = renderWake(wake);
+    expect(said).toContain('"infinitary-change-axi local-checks" exited 1 after 12s');
+    expect(said).toContain("Local check 1 of 1 failed");
+    expect(said).toContain("2 problems");
+  });
+
   // The review of issue 1822's first part: a check is one of its task's
-  // programs, so the task's end stops it and everything it started.
-  it("stops a running check and the programs it started when its task stops", async () => {
-    const outside = scratchDir("infinitary-local-checks-hold-");
-    const marker = join(outside, "started").replaceAll("\\", "/");
-    const hold = join(outside, "hold.js");
-    writeFileSync(
-      hold,
-      [
-        "const { spawn } = require('node:child_process');",
-        "const child = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], { stdio: 'ignore' });",
-        `require('node:fs').writeFileSync(${JSON.stringify(marker)}, String(child.pid));`,
-        "setInterval(() => {}, 1000);",
-      ].join("\n"),
-    );
-    const { deps, written } = world([`node "${hold.replaceAll("\\", "/")}"`, node(0)]);
-    const running = new LocalChecksRunning();
-    const answer = runLocalChecks({ ...deps, running }, "t1");
-    await vi.waitFor(() => expect(existsSync(marker)).toBe(true), { timeout: 10_000 });
-    const started = Number(readFileSync(marker, "utf8"));
-    running.stop("t1");
-    expect(await answer).toContain("was stopped after");
-    const [run] = written[0] as [LocalCheckRun];
-    expect(run.steps.map(({ outcome, exitCode }) => [outcome, exitCode])).toEqual([
-      ["failed", null],
-    ]);
+  // programs, so the task's end stops it and everything it started. Its
+  // maintainer's review: a stopped run failed nothing, so nothing is recorded.
+  it("stops a running check and its programs when its task stops, recording nothing", async () => {
+    const hold = spawner("infinitary-local-checks-hold-", "ignore", "setInterval(() => {}, 1000);");
+    const { deps, written } = world([hold.command, node(0)]);
+    const { answer, ended } = start(deps);
+    expect(await answer).toContain("Started your 2 local checks");
+    await vi.waitFor(() => expect(existsSync(hold.marker)).toBe(true), { timeout: 10_000 });
+    const started = Number(readFileSync(hold.marker, "utf8"));
+    deps.running.stop("t1");
+    expect(await ended).toMatchObject({ stopped: true });
+    expect(written).toEqual([]);
+    await vi.waitFor(() => expect(alive(started)).toBe(false), { timeout: 10_000 });
+  });
+
+  // The maintainer's review of issue 1822's first part: the quit stops a
+  // running check, whose process group would outlive the app, and tells
+  // and records nothing.
+  it("stops every running check at the quit, telling and recording nothing", async () => {
+    const hold = spawner("infinitary-local-checks-quit-", "ignore", "setInterval(() => {}, 1000);");
+    const { deps, written } = world([hold.command]);
+    const { answer, told } = start(deps);
+    expect(await answer).toContain("Started your 1 local checks");
+    await vi.waitFor(() => expect(existsSync(hold.marker)).toBe(true), { timeout: 10_000 });
+    const started = Number(readFileSync(hold.marker, "utf8"));
+    deps.running.stopAll();
+    // The run lets its place go just before it would tell its end.
+    await vi.waitFor(() => expect(deps.running.has("t1")).toBe(false), { timeout: 10_000 });
+    expect(told).toEqual([]);
+    expect(written).toEqual([]);
     await vi.waitFor(() => expect(alive(started)).toBe(false), { timeout: 10_000 });
   });
 
   // The second review of issue 1822's first part: a program a check leaves
   // running ends with the check, rather than outliving the run and its task.
   it("ends what a check left running when the check closes", async () => {
-    const outside = scratchDir("infinitary-local-checks-leftover-");
-    const marker = join(outside, "left").replaceAll("\\", "/");
-    const leave = join(outside, "leave.js");
-    writeFileSync(
-      leave,
-      [
-        "const { spawn } = require('node:child_process');",
-        "const child = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], { stdio: 'ignore' });",
-        `require('node:fs').writeFileSync(${JSON.stringify(marker)}, String(child.pid));`,
-        "child.unref();",
-      ].join("\n"),
-    );
-    const { deps, written } = world([`node "${leave.replaceAll("\\", "/")}"`]);
-    expect(await runLocalChecks(deps, "t1")).toContain("All 1 local checks passed");
+    const leave = spawner("infinitary-local-checks-leftover-", "ignore", "child.unref();");
+    const { deps, written } = world([leave.command]);
+    expect(await resultOf(deps)).toContain("All 1 local checks passed");
     expect(written).toHaveLength(1);
-    const left = Number(readFileSync(marker, "utf8"));
+    const left = Number(readFileSync(leave.marker, "utf8"));
     await vi.waitFor(() => expect(alive(left)).toBe(false), { timeout: 10_000 });
   });
+
+  // The maintainer's review of issue 1822's first part: a check such as
+  // `pnpm start & pnpm test:e2e` ends when its own command exits, though the
+  // server it left running still holds its output open, instead of waiting
+  // out its 30-minute limit and being recorded as timed out.
+  it("ends a check when its command exits while a program it left holds the output open", async () => {
+    const leave = spawner(
+      "infinitary-local-checks-open-",
+      "inherit",
+      "console.log('suite passed'); child.unref();",
+    );
+    const { deps, written } = world([leave.command]);
+    expect(await resultOf(deps)).toContain("All 1 local checks passed");
+    const [run] = written[0] as [LocalCheckRun];
+    expect(run.steps.map(({ outcome, exitCode }) => [outcome, exitCode])).toEqual([["passed", 0]]);
+    const left = Number(readFileSync(leave.marker, "utf8"));
+    await vi.waitFor(() => expect(alive(left)).toBe(false), { timeout: 10_000 });
+  }, 30_000);
 
   // The captain's choice on the review of issue 1822's first part: skip
   // container and virtual machine tasks for now, since a listed command would
   // run on the home outside the isolation the person chose.
   it("runs nothing for a task whose commands run in a container", async () => {
     const { deps, written } = world([node(0)], "docker");
-    expect(await runLocalChecks(deps, "t1")).toContain("container or virtual machine");
+    expect(await start(deps).answer).toContain("container or virtual machine");
     expect(written).toEqual([]);
   });
 
   it("runs nothing in a project whose applied file lists no local checks", async () => {
     const { deps, written } = world(undefined);
-    expect(await runLocalChecks(deps, "t1")).toContain("lists no localChecks");
+    expect(await start(deps).answer).toContain("lists no localChecks");
     expect(written).toEqual([]);
   });
 });

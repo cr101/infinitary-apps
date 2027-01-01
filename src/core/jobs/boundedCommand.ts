@@ -7,6 +7,9 @@ import { hostPlatform } from "../platform";
 import { asTaskProgram } from "../taskPrograms";
 import { killGroup } from "./jobManager";
 
+/** How long an `endOnExit` run waits, after its command exited, for its output to close. */
+const EXIT_GRACE_MS = 2_000;
+
 /**
  * How a command the person saved ended: it exited with what it printed, it
  * could not start, it ran past its time limit, it printed past its output
@@ -52,7 +55,10 @@ const SAVED_COMMAND_LINE = `eval "unset ${SAVED_COMMAND_ENV}; $${SAVED_COMMAND_E
  * crew's memory ceiling, in the task's group on Linux and inside the crew
  * job on Windows, and owned by the task; what it leaves running ends when it
  * closes (../taskPrograms.ts, docs/windows.md, "Task programs under one
- * memory ceiling").
+ * memory ceiling"). With `endOnExit` it ends when its own command exits,
+ * not when every copy of its output closes: a program it left running, such
+ * as a server started with `&`, holds the output open, so the run would
+ * otherwise wait out its time limit.
  */
 export function runBoundedCommand(
   command: string,
@@ -65,6 +71,7 @@ export function runBoundedCommand(
     errors?: boolean;
     tail?: boolean;
     owner?: string;
+    endOnExit?: boolean;
   },
 ): Promise<BoundedOutcome> {
   return new Promise((settle) => {
@@ -122,7 +129,10 @@ export function runBoundedCommand(
     // A task's command ends with its group: what it left running in the
     // background would otherwise outlive the run and its task, and on
     // Windows its job would stay saved in the crew job for the app's life.
+    let over = false;
     const ended = () => {
+      if (over) return;
+      over = true;
       release();
       if (owner) killGroup({ child, windows, ...(led === undefined ? {} : { led }) }, "SIGKILL");
     };
@@ -159,11 +169,23 @@ export function runBoundedCommand(
       ended();
       done({ kind: "failed" });
     });
-    child.once("close", (code) => {
+    const exited = (code: number | null) => {
       ended();
       const output = Buffer.concat(chunks).toString("utf8");
       chunks.length = 0;
+      child.stdout?.destroy();
+      child.stderr?.destroy();
       done({ kind: "exited", code, output });
-    });
+    };
+    child.once("close", exited);
+    if (limits.endOnExit)
+      child.once("exit", (code) => {
+        // Stopping the group ends what it left running, which lets the output
+        // close with everything written; a program that left the group keeps
+        // it open, so the run ends after a short wait with what came so far.
+        ended();
+        const grace = setTimeout(() => exited(code), EXIT_GRACE_MS);
+        child.once("close", () => clearTimeout(grace));
+      });
   });
 }

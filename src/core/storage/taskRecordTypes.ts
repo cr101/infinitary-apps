@@ -792,7 +792,7 @@ export type TaskDelivery = {
   /**
    * The project's local checks as the app ran them for this task, newest
    * last, at most `LOCAL_CHECK_RUNS_KEPT` (docs/project-files.md, "Local
-   * checks"); written only by `runLocalChecks`.
+   * checks"); written only by `startLocalChecks`.
    */
   localChecks?: import("@shared/localChecks").LocalCheckRun[];
   /** A raw reading's durable identity; forwarded by a tool response or the inbox, never a verdict. */

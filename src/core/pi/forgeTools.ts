@@ -524,11 +524,10 @@ export const RUN_LOCAL_CHECKS_TOOL = crewmateTool({
   name: "run_local_checks",
   label: "Run local checks",
   description:
-    "Run the local checks your project's applied settings file lists, in order, in your working copy at its committed head; uncommitted changes are refused. Stops at the first failure and returns its last output. The app records each command's result with the commit for the merge card. Nothing retries: fix, commit, run again from the first command.",
+    "Start the local checks your project's applied settings file lists, in order, in your working copy at its committed head; uncommitted changes are refused. Answers at once; the result comes as a background job's end, stopping at the first failure with its last output, while your other commands go on. The app records each command's result with the commit for the merge card. Nothing retries: fix, commit, run again from the first command.",
   parameters: Type.Object({}, { additionalProperties: false }),
   bind: ({ onRunLocalChecks }) =>
-    onRunLocalChecks &&
-    (async (_params, signal) => ({ text: await callWithSignal(onRunLocalChecks, [], signal) })),
+    onRunLocalChecks && (async () => ({ text: await onRunLocalChecks() })),
 });
 
 export const READ_WORKFLOW_TOOL = crewmateTool({

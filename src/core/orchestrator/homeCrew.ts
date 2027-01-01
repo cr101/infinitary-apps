@@ -87,7 +87,7 @@ import type { ChangeDelivery } from "./changeDelivery";
 import { CrewSupervisor } from "./crewSupervisor";
 import type { CrewSupervisorOptions } from "./crewSupervisorOptions";
 import type { GithubGatewayService } from "./githubGateway";
-import { LocalChecksRunning, runLocalChecks } from "./localCheckRuns";
+import { LocalChecksRunning, localChecksEndWake, startLocalChecks } from "./localCheckRuns";
 import { unreadableDirectionLine } from "./mergeDirections";
 import { runBatchFacts } from "./ownBatches";
 import { withPlaceQuestion } from "./placeQuestion";
@@ -595,6 +595,7 @@ export function startHomeCrew({
     jobEnds,
     hasRunningJobs: (taskId) =>
       jobs.hasRunningJobs(taskId) ||
+      localChecks.has(taskId) ||
       computerLoads.hasTask(taskId, tasks.get(taskId)?.deviceId ?? null),
     accountMoved: (taskId) => loadLine.accountMoved(taskId),
     runningJobCount: (taskId) => jobs.runningJobCount(taskId),
@@ -669,8 +670,14 @@ export function startHomeCrew({
     validateLocalStory: (taskId) => changeDelivery.publication.validateLocalStory(taskId),
     checkChange: (taskId, input) =>
       callsByTask(taskId, () => changeDelivery.checkTool.checkForCrew(taskId, input)),
-    runLocalChecks: (taskId, signal) =>
-      runLocalChecks({ tasks, repos, now: ticker.now, running: localChecks }, taskId, signal),
+    runLocalChecks: (taskId) =>
+      startLocalChecks({ tasks, repos, now: ticker.now, running: localChecks }, taskId, (end) => {
+        // A run its task's stop ended tells a task that goes on, such as one whose account
+        // was disconnected; a task that ended hears nothing.
+        if ("stopped" in end && tasks.get(taskId)?.status !== "active") return;
+        supervisor.watch.deliverJobResult(taskId, localChecksEndWake(taskId, end));
+      }),
+    stopLocalChecks: () => localChecks.stopAll(),
     readWorkflow: (taskId, input) => workflowEvidence.read(taskId, input),
     downloadArtifact: (taskId, input) =>
       callsByTask(taskId, () => workflowEvidence.download(taskId, input)),
