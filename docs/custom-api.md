@@ -256,7 +256,12 @@ A computer that runs work takes several checks of one draft at once only once it
 **Connect with → Token command** replaces the fixed key with a command the person types in the connection form.
 The command may use any syntax the system command interpreter accepts, including pipes and chained commands.
 Save and Fetch from server show the full command and approve running it on the computer that keeps the connection, with the person’s access, as well as sending its token to the displayed address.
-The command runs from that person’s home, not a project, with `hostEnv()`; it is unrestricted code, not a sandbox or protected Secrets recipient.
+The command runs from that person’s home,
+not a project,
+with `hostEnv()`,
+started the way an allowance reader is ([Allowance](quota.md#an-allowance-reader));
+it is unrestricted code,
+not a sandbox or protected Secrets recipient.
 No project file, model reply, discovery list or Claude settings supplies this command.
 Changing it or its interval creates a new candidate and requires the existing checked replacement flow.
 The private connection record keeps command settings, never the produced token, and the view returns those settings for Edit.
@@ -404,6 +409,14 @@ Profile and retention edits require a new check; a failed replacement leaves the
 The check, model menu and actual request share `customPiModel`; no parallel reduced definition exists.
 Pi resolves supported levels, then the first mate applies its existing visible levels, duplicate suppression and downward/Quick policy.
 Cache retention is opt-in and independent of Responses storage consent; no-cache requests carry no retention key, though the server may cache automatically.
+A summary asks for no cache at any setting,
+as Pi asks for its summaries (`cacheRetention` none),
+since no later request reads its prompt back;
+it carries no cache marks,
+session cache key or retention option,
+so only the server's own caching applies (`customApiStream`).
+Every checked line lists None, so the line's check covers that summary without a request of its own.
+A server that refuses it with a 4xx answer gets the summary once more at the line's own setting, the form its check sent; a second refusal ends the summary as any refusal does.
 A requested session cache key never becomes server-saved conversation continuation or an affinity header.
 The one routing header sent is OpenCode's: a connection whose address is `opencode.ai` or one of its subdomains sends `x-opencode-session` on every check and chat request, carrying the conversation's ID (the check's own fingerprint during Save), because OpenCode refuses generation requests without it; a header of that name the person added is sent instead, and the model list never carries it.
 A connection whose address is `openrouter.ai` or one of its subdomains also names Infinitary to OpenRouter's app rankings on every request,

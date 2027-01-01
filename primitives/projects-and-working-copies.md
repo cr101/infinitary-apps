@@ -25,6 +25,10 @@ Work that changes no files (an answer, a question) needs no working copy.
 ## Owner and entry points
 
 - Project identity, setup and removal: `RepoRegistry` in [`../src/core/workspace/repoRegistry.ts`](../src/core/workspace/repoRegistry.ts) (`setup`, `check`, `configure`, `unregister`, `ensurePersonal`, `setRunsOn`, `setProjectsFolder`).
+  It keeps `RepoSetup` in [`../src/core/workspace/repoSetup.ts`](../src/core/workspace/repoSetup.ts) behind `setup` and `check`:
+  how a project is cloned,
+  created or adopted,
+  and the folder and name it gets.
 - The project shape and the derivations: `repoSetupSpecSchema`, `repoKindSchema`, `repoDeliverySchema`, `repoPolicyPatchSchema`, `RepoView`, `deliveryFor` / `deliveryForRecord` and `autonomyFor` / `autonomyForRecord` in [`../src/shared/repos.ts`](../src/shared/repos.ts); `rigorFor` in [`../src/shared/rigor.ts`](../src/shared/rigor.ts).
 - Working copies: `WorkspaceService` in [`../src/core/workspace/workspaceService.ts`](../src/core/workspace/workspaceService.ts) (`createTaskWorktree`, `dispatchBase`, `landTaskWork`, `retireTaskWorktree`, `keepUnlandedWork`, `removeTaskWorktree`, `KEPT_REF_PREFIX`), with the warm pool `WorktreePool` in [`../src/core/workspace/worktreePool.ts`](../src/core/workspace/worktreePool.ts).
 - What `WorkspaceService` keeps behind its own methods:
@@ -98,6 +102,7 @@ A step that holds the queue for five seconds or more is logged with what it was 
 After a cleanup that fails, the next one there waits at least an hour, then twice as long after each further failure in a row, up to a day; a restart of the app forgets the wait.
 A cleanup that fails first removes each lock on a ref or its history that a stopped git left, an empty file at least an hour old at `HEAD.lock` or under `refs/` or `logs/`, in the git folder or a working copy's own, and runs once more when it removed one; only a cleanup that still fails starts that wait (`removeLeftOverLocks` in `src/core/workspace/gitLeftOverLocks.ts`).
 A fetch that failed to write or prune a ref, which git says by exiting 1, removes the same locks and fetches once more when it removed one, so such a lock beside a branch the app fetches does not fail that fetch for good (`git` in `src/core/workspace/git.ts`).
+A batch's fetch writes no ref, so stopping it leaves no lock on one; the write after it removes the same old locks and writes once more (`fetchInto` in `src/core/batches/stackReplay.ts`).
 While a launch names kept work again, no command the app runs starts a cleanup, since one deletes a save no ref names; the project's next fetch, commit or merge does.
 A repository whose `maintenance.auto` is off, and a fetch that passes `--no-auto-maintenance` as a hand-over's does, get no cleanup.
 Outside that time the app's own commits and merges keep Git's own cleanup, and a crewmate's shell always does: neither runs under such a limit.

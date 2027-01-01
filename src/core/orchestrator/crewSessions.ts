@@ -80,6 +80,7 @@ import type { ResumeAccount } from "./crewSupervisorOptions";
 import { CrewTurn } from "./crewTurn";
 import { customConnectionGone } from "./customConnection";
 import { dueLaneRows } from "./laneSelection";
+import { folderGone, folderGoneError } from "./missingFolder";
 import { notePersonalRead } from "./personalRead";
 import { premiumWaitAt } from "./premiumHold";
 import { keptOn, reopenedOn } from "./reopenedOn";
@@ -672,11 +673,13 @@ export class CrewSessions {
 
   /** The list a fold line serves after it (`foldStandingWords`), read now. */
   private foldStanding(taskId: string, told: "folded" | "maybe"): { allowed?: string } {
-    const allowed = foldStandingWords(
-      told,
-      restartStanding(this.core.options.tasks, this.core.options.tasks.get(taskId)),
-    );
+    const allowed = foldStandingWords(told, this.standingNow(taskId));
     return allowed ? { allowed } : {};
+  }
+
+  private standingNow(taskId: string) {
+    const { tasks } = this.core.options;
+    return restartStanding(tasks, tasks.get(taskId), this.core.cards.threads.consents);
   }
 
   /** The task's saved plan for its fold line, when it has one. */
@@ -789,7 +792,7 @@ export class CrewSessions {
       const unread = [...inbox.allFor(taskId), ...inbox.inFlight(taskId)];
       standing = rowsWithStanding(
         rows,
-        restartStanding(tasks, record),
+        this.standingNow(taskId),
         restartTold(tasks, record, new Set(unread.map((row) => row.id))),
       );
     }
@@ -1007,6 +1010,7 @@ export class CrewSessions {
       );
     const retired = this.retiredProviderOf(taskId);
     if (retired) throw new Error(retiredResumeText(taskId, retired));
+    if (folderGone(record, this.core.options.tasks)) throw folderGoneError(record);
     // A resume is an attachment point: re-check the recorded account and
     // move to a sibling (transcript intact) if it died or was removed.
     const previousProvider = this.core.options.router?.servedProvider(taskId);
