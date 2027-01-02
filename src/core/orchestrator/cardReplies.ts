@@ -22,6 +22,7 @@ import { isTurnReferencedFile, type TurnFile } from "@shared/pictureSets";
 import { unknownOpenCardRefusal } from "@shared/refusalList";
 import { throughNow } from "../askedFromTheCommand";
 import { keepFiles, keepImages } from "../attachments";
+import { background } from "../background";
 import { type MessageFile, withKeptFiles, withPastedFiles } from "../overflow";
 import { TaskService } from "../tasks/taskService";
 import { chromeValue, type NotePress, placedNotes } from "./cardSubmissionValue";
@@ -262,7 +263,7 @@ export class CardReplies {
         words: typed,
         ...(through ? { through } : {}),
       });
-      void (reading ? reading.then(send, send) : send());
+      background.start("send-card-reply", reading ? reading.then(send, send) : send());
     }
     return this.core.cards.thread(id);
   }

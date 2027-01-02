@@ -57,6 +57,7 @@ import { INBOX_ATTEMPT_MAX, type InboxRow } from "../storage/inboxStore";
 import type { TaskRecord } from "../storage/taskRecords";
 import { TaskService } from "../tasks/taskService";
 import { provisionTaskTemp } from "../tasks/taskTemp";
+import { openConsentWords } from "./consentStanding";
 import { withAppCommands } from "./crewAppCommands";
 import type { CrewCore } from "./crewCore";
 import { waitsForItsOpen } from "./crewFacts";
@@ -83,17 +84,20 @@ import { dueLaneRows } from "./laneSelection";
 import { folderGone, folderGoneError } from "./missingFolder";
 import { notePersonalRead } from "./personalRead";
 import { premiumWaitAt } from "./premiumHold";
+import { standingDirectionsOf } from "./promptContext";
+import { withReaderDataReminder } from "./readerData";
 import { keptOn, reopenedOn } from "./reopenedOn";
 import { noteOpenedAt, openOnLane } from "./repairConversations";
 import { foldStandingWords, restartStanding, rowsWithStanding } from "./restartStanding";
 import { restartTold } from "./restartTold";
 import { restBuilder } from "./restingBuilder";
-import { mayNameSkills, readNamedSkills, rowsWithNamedSkills, tabNames } from "./servedSkills";
+import { mayNameSkills, openSkillPlace, rowsWithNamedSkills } from "./servedSkills";
 import { noteSkippedProjectFiles } from "./skippedProjectFiles";
 import { ModelWaitError, NotAcceptedError, notAccepted, OpenedNothingError } from "./taskMoves";
 import { conversationRestartWake } from "./turnWakes";
 import { noteUnstagedRunbookSkills } from "./unstagedRunbookSkills";
 import { accountLeftOut, boundLeftOutWait, openUnderApproval, sayLeftOutOnce } from "./useOnHold";
+import { passesAgentWords } from "./wakes";
 
 /** A story's card sections (`story-sections.md`). */
 const STORY_SECTIONS = contractChange("story-sections");
@@ -276,6 +280,10 @@ export class CrewSessions {
         : {}),
       ...(lists(CODEX_WEB_SEARCH) ? {} : { noAppSearch: true as const }),
       ...crewHostedTools(this.core.options, task.id, crewmate, binding),
+      // Only Claude's client starts helpers that read none of this (`claudeHelperRules.ts`).
+      ...(binding.backend === "claude" && !crewmate.fenced
+        ? { helperDirections: () => standingDirectionsOf(this.core, task.id) }
+        : {}),
     };
     const ownPolicy = () => this.core.options.policyOf?.(task.id) ?? NO_POLICY;
     const policy = ownPolicy();
@@ -346,7 +354,8 @@ export class CrewSessions {
     const optedIn = this.core.options.personalResourcesEnabled?.() === true;
     spec.personalResources = !spec.fenced && !policy.disablePersonalResources && optedIn;
     if (policy.disableClaudePluginSkills) spec.noClaudePluginSkills = true;
-    task.skillPlace =
+    await openSkillPlace(
+      task,
       crewmate.machineId === LOCAL_MACHINE_ID
         ? {
             cwd: spec.cwd,
@@ -354,19 +363,10 @@ export class CrewSessions {
             ...(spec.personalResources ? { personalResources: true } : {}),
             ...(spec.personalRoot !== undefined ? { personalRoot: spec.personalRoot } : {}),
           }
-        : { elsewhere: true };
-    task.namedSkills = undefined;
-    // A line sent before this open waits on the lane, its steer not recorded
-    // yet; one sent during a read is read on the next pass.
-    const unread = () =>
-      tabNames(
-        this.core.options.tasks.turns.crewmateTabWords(task.id),
-        this.core.options.inbox.allFor(task.id),
-      ).filter((skill) => !task.namedSkills?.has(skill.name));
-    for (let named = unread(); named.length > 0; named = unread()) {
-      const read = await readNamedSkills(undefined, named, task.skillPlace);
-      task.namedSkills = new Map([...read, ...(task.namedSkills ?? [])]);
-    }
+        : { elsewhere: true },
+      () => this.core.options.tasks.turns.crewmateTabWords(task.id),
+      () => this.core.options.inbox.allFor(task.id),
+    );
     const summaryPoint = this.core.options.summaryPoint;
     if (summaryPoint) {
       // Automatic stays the spec's own rule, read from what it was served.
@@ -774,14 +774,20 @@ export class CrewSessions {
    * `rows` as the turn composed now serves them: each restart's row with the
    * task's list and policies (`restartStanding`), its goal and what it was
    * told since its brief (`restartTold`) read at this moment, so the
-   * conversation that replaced the earlier one reads them after its brief,
-   * and the skills the captain named as the open session read them
-   * (`servedSkills.ts`). The copies are never written back.
+   * conversation that replaced the earlier one reads them after its brief;
+   * each hand-off and first mate message with the record of the task's
+   * unanswered consents (`onRecord`); and the skills the captain named as
+   * the open session read them (`servedSkills.ts`). The copies are never
+   * written back.
    */
-  withStandingNow<Row extends Pick<InboxRow, "facts">>(
+  withStandingNow<Row extends Pick<InboxRow, "facts" | "fromFirstmate" | "onRecord">>(
     taskId: string,
-    rows: readonly Row[],
+    given: readonly Row[],
   ): Row[] {
+    const onRecord = given.some(passesAgentWords) ? this.onRecord(taskId) : undefined;
+    const rows = onRecord
+      ? given.map((row) => (passesAgentWords(row) ? { ...row, onRecord } : row))
+      : given;
     if (!rows.some((row) => mayNameSkills(row.facts))) return [...rows];
     const { tasks, inbox } = this.core.options;
     let standing = [...rows];
@@ -801,6 +807,31 @@ export class CrewSessions {
       () => tasks.turns.crewmateTabWords(taskId),
       this.core.tasks.get(taskId)?.namedSkills,
     );
+  }
+
+  /**
+   * What the record says of the consents the captain has not answered on a
+   * task, or for a reviewer on its builder's too, for the words another agent
+   * sent it (outside request #4042); undefined when none waits.
+   */
+  onRecord(taskId: string): string | undefined {
+    const { consents } = this.core.cards.threads;
+    const builder = this.core.reviewBuilderOf(this.core.options.tasks.get(taskId));
+    const words = openConsentWords([
+      ...(builder ? consents.openFor(builder.id) : []),
+      ...consents.openFor(taskId),
+    ]);
+    return words && withReaderDataReminder(words);
+  }
+
+  /**
+   * That record as it follows a lane row's words steered into a running turn,
+   * empty when they are no agent's; the timeline keeps the words as sent.
+   */
+  recordBeside(taskId: string, inboxId: number): string {
+    const row = this.core.options.inbox.get(inboxId);
+    const onRecord = row && passesAgentWords(row) ? this.onRecord(taskId) : undefined;
+    return onRecord ? `\n\n${onRecord}` : "";
   }
 
   /**
@@ -1480,6 +1511,18 @@ export class CrewSessions {
     this.disposeSession(runtime, ended);
   }
 
+  /** Whether the task's conversation is opening now. */
+  opening(taskId: string): boolean {
+    return this.resuming.has(taskId);
+  }
+
+  /** A turn that ended without its record: a session at rest takes the next one, any other goes (`UnsavedWrites`). */
+  releaseLost(runtime: TaskRuntime): void {
+    if (runtime.session && !runtime.session.isStreaming()) return;
+    this.releaseSession(runtime);
+    this.core.tasks.delete(runtime.id);
+  }
+
   /**
    * `releaseSession` for a move to another account or model, which reopens
    * the task at once: what its client still ran is told as the move's own
@@ -1529,7 +1572,10 @@ export class CrewSessions {
         .catch(() => {})
         .then(() => {
           unsubscribe();
-          if (hears) this.core.jobEnds.clientEnded(runtime.id);
+          if (hears)
+            this.core.unsaved.attempt(runtime.id, "job-ends", () =>
+              this.core.jobEnds.clientEnded(runtime.id),
+            );
           this.releasing.delete(released);
         });
       this.releasing.add(released);
@@ -1542,8 +1588,12 @@ export class CrewSessions {
     // told its client's background tasks ended, and one that stops or
     // closes has nobody waiting, so their rows go (`JobEnds`). A quit marked
     // them first (`CrewSupervisor.disposeAll`).
-    if (ended || runtime.turn.closing) this.core.jobEnds.clientClosed(runtime.id);
-    else if (!hears) this.core.jobEnds.clientEnded(runtime.id);
+    if (!hears || ended || runtime.turn.closing)
+      this.core.unsaved.attempt(runtime.id, "job-ends", () =>
+        ended || runtime.turn.closing
+          ? this.core.jobEnds.clientClosed(runtime.id)
+          : this.core.jobEnds.clientEnded(runtime.id),
+      );
     if (following) {
       const released = following.finally(() => this.releasing.delete(released));
       this.releasing.add(released);

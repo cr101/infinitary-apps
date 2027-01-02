@@ -387,7 +387,7 @@ describe("skills the captain names reach the crewmate (issue 1387)", () => {
       "where you plan the work, plan for these skills, naming the part that follows each, rather than running them",
     );
     expect(plannerBrief).not.toContain("Follow each as their words ask");
-    h.supervisor.cardActions.act(h.plan.id, "build", "chrome", { answers: [] });
+    h.supervisor.cardActions.act(h.plan.id, "approve", "chrome", { answers: [] });
     await tick();
     const started = h.supervisor.startPlan(h.taskId);
     if ("refused" in started) throw new Error(started.refused);

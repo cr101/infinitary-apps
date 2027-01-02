@@ -65,11 +65,18 @@ export function tabLineOf(facts: WakeFacts): TabLine | undefined {
   return line;
 }
 
-/** A Crewmate tab line's `through`, which its steer's record keeps beside the captain's words. */
-export function tabLineThrough(body: WakeBody): Pick<TabLine, "through"> {
-  return typeof body !== "string" && body.facts.kind === "crewmate-tab-line" && body.facts.through
-    ? { through: body.facts.through }
-    : {};
+/**
+ * The words the captain typed on a Crewmate tab line, and its `through`, which its steer's
+ * record keeps beside them; nothing for any other message or sender.
+ */
+export function tabLineTyped(
+  body: WakeBody,
+  byCaptain: boolean,
+): Pick<TabLineWords, "captainText" | "through"> {
+  if (!byCaptain || typeof body === "string" || body.facts.kind !== "crewmate-tab-line") return {};
+  const { captainText, through } = body.facts;
+  if (captainText === undefined) return {};
+  return { captainText, ...(through ? { through } : {}) };
 }
 
 type TabLineWords = Pick<
@@ -111,6 +118,27 @@ export function withTabLineSkills(
 ): string {
   const skills = typeof body !== "string" ? tabLineSkillsText(body.facts, reads) : undefined;
   return skills ? `${message}\n\n${skills}` : message;
+}
+
+/**
+ * Sets where an opening session reads skills and reads there the skills its
+ * Crewmate tab lines named. A line sent before this open waits on the lane,
+ * its steer not recorded yet; one sent during a read is read on the next pass.
+ */
+export async function openSkillPlace(
+  task: { skillPlace?: ServedSkillPlace; namedSkills?: NamedSkillReads },
+  place: ServedSkillPlace,
+  tabWords: () => readonly string[],
+  waiting: () => readonly Pick<InboxRow, "facts">[],
+): Promise<void> {
+  task.skillPlace = place;
+  task.namedSkills = undefined;
+  const unread = () =>
+    tabNames(tabWords(), waiting()).filter((skill) => !task.namedSkills?.has(skill.name));
+  for (let named = unread(); named.length > 0; named = unread()) {
+    const read = await readNamedSkills(undefined, named, place);
+    task.namedSkills = new Map([...read, ...(task.namedSkills ?? [])]);
+  }
 }
 
 /**
