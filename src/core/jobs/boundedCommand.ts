@@ -5,7 +5,7 @@ import { processRoots } from "../placed/processRoots";
 import { windowsJobs } from "../placed/windowsProcesses";
 import { hostPlatform } from "../platform";
 import { asTaskProgram } from "../taskPrograms";
-import { killGroup } from "./jobManager";
+import { killGroup } from "./killTree";
 
 /** How long an `endOnExit` run waits, after its command exited, for its output to close. */
 const EXIT_GRACE_MS = 2_000;
