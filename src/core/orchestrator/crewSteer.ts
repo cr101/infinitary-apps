@@ -1178,7 +1178,7 @@ export class CrewSteer {
         }
         this.core.options.inbox.markDelivered([id]);
         this.announceReach(taskId);
-        // This steer skips the lane, whose `withStandingNow` serves a tab line's skills.
+        // The lane's `withStandingNow` serves a tab line's or card reply's skills; this skips it.
         const served = withTabLineSkills(message, body, task.namedSkills);
         const text = served + notice + this.core.sessions.recordBeside(taskId, id);
         // Handled when the turn it landed in ends: ack rides turnComplete.

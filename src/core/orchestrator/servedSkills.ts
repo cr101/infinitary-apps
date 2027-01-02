@@ -122,8 +122,9 @@ export function withTabLineSkills(
 
 /**
  * Sets where an opening session reads skills and reads there the skills its
- * Crewmate tab lines named. A line sent before this open waits on the lane,
- * its steer not recorded yet; one sent during a read is read on the next pass.
+ * Crewmate tab lines and card replies named. A line sent before this open waits
+ * on the lane, its steer not recorded yet; one sent during a read is read on the
+ * next pass.
  */
 export async function openSkillPlace(
   task: { skillPlace?: ServedSkillPlace; namedSkills?: NamedSkillReads },
